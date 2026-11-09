@@ -3,7 +3,7 @@
   const $ = (id) => document.getElementById(id);
   let settings = await getSettings();
 
-  for (const key of ['enabled', 'ytPlayer', 'hideShorts', 'privacy']) {
+  for (const key of ['enabled', 'ytPlayer', 'ytForceQuality', 'hideShorts', 'privacy']) {
     $(key).checked = settings[key];
     $(key).addEventListener('change', async () => {
       settings[key] = $(key).checked;
@@ -11,6 +11,12 @@
       render();
     });
   }
+
+  $('ytQuality').value = settings.ytQuality;
+  $('ytQuality').addEventListener('change', async () => {
+    settings.ytQuality = $('ytQuality').value;
+    await api.storage.local.set({ ytQuality: settings.ytQuality });
+  });
 
   let tab = null;
   let host = null;
@@ -35,6 +41,9 @@
 
   function render() {
     document.body.classList.toggle('off', !settings.enabled);
+    $('status').textContent = settings.enabled ? 'Protezione attiva' : 'In pausa';
+    $('qualityRow').hidden = !(settings.ytPlayer && settings.ytForceQuality);
+    $('ytForceQuality').disabled = !settings.ytPlayer;
     if (host) $('siteOn').checked = !settings.allowlist.includes(host);
   }
   render();

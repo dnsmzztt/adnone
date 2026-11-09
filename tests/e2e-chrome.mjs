@@ -116,6 +116,8 @@ if (!only || only === 'yt') {
   const page = await browser.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
+  let navigations = 0;
+  page.on('framenavigated', (f) => { if (f.url().includes('/player/player.html')) navigations++; });
   await openYouTube(page, 'https://www.youtube.com/watch?v=dQw4w9WgXcQ');
   let st = null;
   for (let i = 0; i < 10; i++) { await sleep(2000); st = await embedState(page); if (st?.t > 3) break; }
@@ -141,6 +143,73 @@ if (!only || only === 'yt') {
     for (let i = 0; i < 10; i++) { await sleep(2000); st2 = await embedState(page); if (st2?.url?.includes(id) && st2.t > 2) break; }
     check(st2?.url?.includes(id) && st2.t > 2 && !st2.ad, 'YouTube: switching video loads it in our player', JSON.stringify(st2));
   } else check(false, 'YouTube: found a related video to click');
+  // Our controls (player/player.js) drive the embed through youtube/bridge.js.
+  const playerFrame = () => page.frames().find((f) => f.url().startsWith('chrome-extension://') && f.url().includes('/player/player.html'));
+  const embedFrame = () => page.frames().find((f) => /youtube\.com\/embed\//.test(f.url()));
+  const embedPlayer = () => embedFrame().evaluate(() => {
+    const p = document.getElementById('movie_player');
+    return { state: p.getPlayerState(), t: p.getCurrentTime() };
+  });
+  const ui = await playerFrame().evaluate(() => ({
+    shown: !document.getElementById('ui').classList.contains('loading'),
+    buttons: ['.play', '.mute', '.settings', '.theater', '.fullscreen'].every((s) => document.querySelector(s)),
+  }));
+  check(ui.shown && ui.buttons, 'YouTube: AdNone controls are shown', JSON.stringify(ui));
+  await playerFrame().evaluate(() => document.querySelector('.play').click());
+  await sleep(1200);
+  const paused = await embedPlayer();
+  await playerFrame().evaluate(() => document.querySelector('.play').click());
+  await sleep(1500);
+  const resumed = await embedPlayer();
+  check(paused.state === 2 && resumed.state === 1 && resumed.t >= paused.t, 'YouTube: play/pause button works', JSON.stringify({ paused, resumed }));
+  await playerFrame().evaluate(() => document.querySelector('.play').click()); // pause, so the seek is exact
+  await sleep(800);
+  await page.keyboard.press('5'); // forwarded from the YouTube page: jump to 50%
+  await sleep(1500);
+  const half = await embedFrame().evaluate(() => { const p = document.getElementById('movie_player'); return p.getCurrentTime() / p.getDuration(); });
+  check(Math.abs(half - 0.5) < 0.03, 'YouTube: keyboard shortcut from the page seeks our player', half.toFixed(3));
+  await playerFrame().evaluate(() => document.querySelector('.play').click());
+  const menu = await playerFrame().evaluate(async () => {
+    document.querySelector('.settings').click();
+    await new Promise((r) => setTimeout(r, 300));
+    const text = document.querySelector('.menu').innerText;
+    document.querySelector('.settings').click();
+    return text;
+  });
+  check(/Velocità/.test(menu) && /Qualità/.test(menu), 'YouTube: settings menu lists speed and quality', menu.replace(/\n/g, ' | '));
+  const reloadsBefore = navigations;
+  await page.keyboard.press('t');
+  await sleep(1500);
+  await page.keyboard.press('t');
+  await sleep(1500);
+  check(navigations === reloadsBefore, 'YouTube: theater mode does not reload our player', `${navigations - reloadsBefore} reloads`);
+
+  // Forced quality (popup: "Forza la qualità video"), applied live to the video that is playing.
+  async function quality(page) {
+    for (const fr of page.frames()) {
+      if (!/youtube\.com\/embed\//.test(fr.url())) continue;
+      try {
+        return await fr.evaluate(() => {
+          const p = document.querySelector('#movie_player');
+          return p && p.getAvailableQualityLevels ? { now: p.getPlaybackQuality(), levels: p.getAvailableQualityLevels() } : null;
+        });
+      } catch { return null; }
+    }
+    return null;
+  }
+  async function waitQuality(page, ok) {
+    let q = null;
+    for (let i = 0; i < 12; i++) { await sleep(1000); q = await quality(page); if (q && ok(q)) break; }
+    return q;
+  }
+  await sw.evaluate(() => chrome.storage.local.set({ ytForceQuality: true, ytQuality: 'max' }));
+  const qMax = await waitQuality(page, (q) => q.now === q.levels[0]);
+  check(qMax && qMax.now === qMax.levels[0], 'YouTube: "Massima" forces the highest quality', JSON.stringify(qMax));
+  await sw.evaluate(() => chrome.storage.local.set({ ytQuality: 'hd720' }));
+  const q720 = await waitQuality(page, (q) => q.now === 'hd720');
+  check(q720 && q720.now === 'hd720', 'YouTube: "720p" forces 720p', JSON.stringify(q720));
+  await sw.evaluate(() => chrome.storage.local.set({ ytForceQuality: false, ytQuality: 'max' }));
+
   check(errors.length === 0, 'YouTube: no page errors from the extension', errors.slice(0, 3).join(' | '));
   await page.close();
 }

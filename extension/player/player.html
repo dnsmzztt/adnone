@@ -6,8 +6,70 @@
   <link rel="stylesheet" href="player.css">
 </head>
 <body>
-  <iframe id="yt" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen
-          referrerpolicy="strict-origin-when-cross-origin"></iframe>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M7.5 5.3v13.4c0 .9 1 1.5 1.8 1l10.4-6.7a1.2 1.2 0 0 0 0-2L9.3 4.3c-.8-.5-1.8.1-1.8 1z"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6" y="4.5" width="4" height="15" rx="1.3"/><rect x="14" y="4.5" width="4" height="15" rx="1.3"/></symbol>
+    <symbol id="i-replay" viewBox="0 0 24 24"><path d="M12 5V1L7 6l5 5V7c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6H4c0 4.42 3.58 8 8 8s8-3.58 8-8-3.58-8-8-8z"/></symbol>
+    <symbol id="i-next" viewBox="0 0 24 24"><path d="M5 7.1v9.8c0 .8.9 1.3 1.6.8l7-4.9a1 1 0 0 0 0-1.6l-7-4.9c-.7-.5-1.6 0-1.6.8z"/><rect x="16" y="6" width="2.6" height="12" rx="1.1"/></symbol>
+    <symbol id="i-prev" viewBox="0 0 24 24"><path d="M19 7.1v9.8c0 .8-.9 1.3-1.6.8l-7-4.9a1 1 0 0 1 0-1.6l7-4.9c.7-.5 1.6 0 1.6.8z"/><rect x="5.4" y="6" width="2.6" height="12" rx="1.1"/></symbol>
+    <symbol id="i-vol-high" viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></symbol>
+    <symbol id="i-vol-low" viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02z"/></symbol>
+    <symbol id="i-vol-off" viewBox="0 0 24 24"><path d="M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z"/></symbol>
+    <symbol id="i-cc" viewBox="0 0 24 24"><path d="M19 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zm-8 7H9.5v-.5h-2v3h2V13H11v1a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v1zm7 0h-1.5v-.5h-2v3h2V13H18v1a1 1 0 0 1-1 1h-3a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v1z"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84a.47.47 0 0 0-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.48.48 0 0 0-.59.22L2.74 8.87a.47.47 0 0 0 .12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.48.48 0 0 0-.12-.61l-2.01-1.58zM12 15.6a3.6 3.6 0 1 1 0-7.2 3.6 3.6 0 0 1 0 7.2z"/></symbol>
+    <symbol id="i-theater" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M5 6.5h14a3 3 0 0 1 3 3v5a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3v-5a3 3 0 0 1 3-3zm0 2a1 1 0 0 0-1 1v5a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-5a1 1 0 0 0-1-1z"/></symbol>
+    <symbol id="i-default" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M7 4.5h10a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3v-9a3 3 0 0 1 3-3zm0 2a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1z"/></symbol>
+    <symbol id="i-fs" viewBox="0 0 24 24"><path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z"/></symbol>
+    <symbol id="i-fs-exit" viewBox="0 0 24 24"><path d="M5 16h3v3h2v-5H5v2zm3-8H5v2h5V5H8v3zm6 11h2v-3h3v-2h-5v5zm2-11V5h-2v5h5V8h-3z"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></symbol>
+    <symbol id="i-speed" viewBox="0 0 24 24"><path d="M20.38 8.57l-1.23 1.85a8 8 0 0 1-.22 7.58H5.07A8 8 0 0 1 15.58 6.85l1.85-1.23A10 10 0 0 0 3.35 19a2 2 0 0 0 1.72 1h13.85a2 2 0 0 0 1.74-1 10 10 0 0 0-.27-10.44zm-9.79 6.84a2 2 0 0 0 2.83 0l5.66-8.49-8.49 5.66a2 2 0 0 0 0 2.83z"/></symbol>
+    <symbol id="i-hd" viewBox="0 0 24 24"><path d="M19 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zm-8 12H9.5v-2h-2v2H6V9h1.5v2.5h2V9H11v6zm2-6h4a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1h-4V9zm1.5 4.5h2v-3h-2v3z"/></symbol>
+  </svg>
+
+  <div id="stage">
+    <iframe id="yt" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen
+            referrerpolicy="strict-origin-when-cross-origin"></iframe>
+
+    <div id="ui" class="loading">
+      <div class="top"><div class="title"></div></div>
+      <div class="bezel"><div class="bezel-icon glass"><svg><use href="#i-play"/></svg></div><div class="bezel-text glass"></div></div>
+      <div class="menu glass" hidden></div>
+      <div class="gradient"></div>
+      <div class="bottom glass">
+        <div class="progress">
+          <div class="bar">
+            <div class="loaded"></div>
+            <div class="hover"></div>
+            <div class="played"></div>
+          </div>
+          <div class="scrubber"></div>
+          <div class="tip glass"></div>
+        </div>
+        <div class="controls">
+          <div class="left">
+            <button class="btn prev" title="Precedente (Maiusc+P)" hidden><svg><use href="#i-prev"/></svg></button>
+            <button class="btn play" title="Riproduci (k)"><svg><use href="#i-play"/></svg></button>
+            <button class="btn next" title="Successivo (Maiusc+N)" hidden><svg><use href="#i-next"/></svg></button>
+            <div class="volume">
+              <button class="btn mute" title="Disattiva audio (m)"><svg><use href="#i-vol-high"/></svg></button>
+              <div class="vol-slider"><div class="vol-track"><div class="vol-fill"></div><div class="vol-knob"></div></div></div>
+            </div>
+            <div class="time"><span class="cur">0:00</span><span class="sep"> / </span><span class="dur">0:00</span></div>
+            <div class="live" hidden><span class="dot"></span>LIVE</div>
+          </div>
+          <div class="right">
+            <button class="btn autonav" title="Riproduzione automatica" role="switch" aria-checked="false" hidden><span class="pill"><span class="knob"></span></span></button>
+            <button class="btn cc" title="Sottotitoli (c)" hidden><svg><use href="#i-cc"/></svg></button>
+            <button class="btn settings" title="Impostazioni"><svg><use href="#i-settings"/></svg><span class="badge" hidden>HD</span></button>
+            <button class="btn theater" title="Modalità cinema (t)"><svg><use href="#i-theater"/></svg></button>
+            <button class="btn fullscreen" title="Schermo intero (f)"><svg><use href="#i-fs"/></svg></button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
   <script src="../common.js"></script>
   <script src="player.js"></script>
 </body>

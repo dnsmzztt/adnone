@@ -7,46 +7,84 @@
 </head>
 <body>
   <header>
-    <img src="../icons/icon-48.png" alt="" width="28" height="28">
-    <h1>AdNone</h1>
+    <img src="../icons/icon-96.png" alt="" width="40" height="40">
+    <div class="brand">
+      <h1>AdNone</h1>
+      <div class="status" id="status">Protezione attiva</div>
+    </div>
     <label class="switch" title="Protezione attiva">
-      <input type="checkbox" id="enabled"><span></span>
+      <input type="checkbox" id="enabled" aria-label="Protezione attiva"><span></span>
     </label>
   </header>
 
-  <section id="site" hidden>
-    <div class="row">
-      <div>
-        <div class="label">Blocca su questo sito</div>
-        <div class="hint" id="host"></div>
+  <main>
+    <section id="site" hidden>
+      <h2>Questo sito</h2>
+      <div class="group">
+        <div class="row">
+          <div class="text">
+            <div class="label">Blocca pubblicità</div>
+            <div class="hint" id="host"></div>
+          </div>
+          <label class="switch"><input type="checkbox" id="siteOn" aria-label="Blocca pubblicità su questo sito"><span></span></label>
+        </div>
       </div>
-      <label class="switch"><input type="checkbox" id="siteOn"><span></span></label>
-    </div>
-    <div class="hint reload" id="reloadHint" hidden>Ricarica la pagina per applicare.</div>
-  </section>
+      <div class="note" id="reloadHint" hidden>La pagina si ricarica per applicare la modifica.</div>
+    </section>
 
-  <section>
-    <div class="row">
-      <div>
-        <div class="label">YouTube senza pubblicità</div>
-        <div class="hint">Riproduce i video in un player senza annunci</div>
+    <section class="needs-on">
+      <h2>YouTube</h2>
+      <div class="group">
+        <div class="row">
+          <div class="text">
+            <div class="label">Senza pubblicità</div>
+            <div class="hint">Video nel player AdNone</div>
+          </div>
+          <label class="switch"><input type="checkbox" id="ytPlayer" aria-label="YouTube senza pubblicità"><span></span></label>
+        </div>
+        <div class="row">
+          <div class="text">
+            <div class="label">Forza la qualità</div>
+            <div class="hint">Altrimenti la sceglie YouTube</div>
+          </div>
+          <label class="switch"><input type="checkbox" id="ytForceQuality" aria-label="Forza la qualità video"><span></span></label>
+        </div>
+        <div class="row" id="qualityRow" hidden>
+          <label class="label" for="ytQuality">Qualità</label>
+          <div class="select">
+            <select id="ytQuality">
+              <option value="max">Massima</option>
+              <option value="hd2160">2160p · 4K</option>
+              <option value="hd1440">1440p</option>
+              <option value="hd1080">1080p</option>
+              <option value="hd720">720p</option>
+              <option value="large">480p</option>
+              <option value="medium">360p</option>
+            </select>
+          </div>
+        </div>
+        <div class="row">
+          <div class="text"><div class="label">Nascondi gli Shorts</div></div>
+          <label class="switch"><input type="checkbox" id="hideShorts" aria-label="Nascondi gli Shorts"><span></span></label>
+        </div>
       </div>
-      <label class="switch"><input type="checkbox" id="ytPlayer"><span></span></label>
-    </div>
-    <div class="row">
-      <div class="label">Nascondi gli Shorts</div>
-      <label class="switch"><input type="checkbox" id="hideShorts"><span></span></label>
-    </div>
-    <div class="row">
-      <div>
-        <div class="label">Blocca i tracker</div>
-        <div class="hint">Protegge la privacy (EasyPrivacy)</div>
-      </div>
-      <label class="switch"><input type="checkbox" id="privacy"><span></span></label>
-    </div>
-  </section>
+    </section>
 
-  <footer>Filtri: EasyList, EasyList Italy, EasyPrivacy</footer>
+    <section class="needs-on">
+      <h2>Privacy</h2>
+      <div class="group">
+        <div class="row">
+          <div class="text">
+            <div class="label">Blocca i tracker</div>
+            <div class="hint">Statistiche e profilazione (EasyPrivacy)</div>
+          </div>
+          <label class="switch"><input type="checkbox" id="privacy" aria-label="Blocca i tracker"><span></span></label>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>Filtri EasyList, EasyList Italy, EasyPrivacy</footer>
   <script src="../common.js"></script>
   <script src="popup.js"></script>
 </body>

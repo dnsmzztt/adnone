@@ -13,6 +13,7 @@
   let wrap = null;
   let frame = null;
   let currentId = null;
+  let lastPage = '';
 
   function parseTime(t) {
     if (!t) return 0;
@@ -55,9 +56,15 @@
       frame.allow = 'autoplay; encrypted-media; fullscreen; picture-in-picture';
       frame.allowFullscreen = true;
       frame.referrerPolicy = 'strict-origin-when-cross-origin';
+      frame.addEventListener('load', () => { lastPage = ''; sendPage(); });
       wrap.appendChild(frame);
     }
-    if (wrap.parentElement !== host) host.appendChild(wrap);
+    // YouTube moves its player around the page (theater mode, layout changes, hover) and moving an
+    // iframe reloads it. So ours lives directly in <body> and follows the player's position instead.
+    if (!wrap.isConnected) {
+      document.body.appendChild(wrap);
+      requestAnimationFrame(place);
+    }
     if (video.id !== currentId) {
       if (!frame.src) {
         const q = new URLSearchParams({ v: video.id, t: String(video.t), origin: location.origin });
@@ -67,16 +74,82 @@
       }
       currentId = video.id;
     }
+    sendPage();
     root.setAttribute('data-an-yt', '');
     pauseNative();
   }
 
+  let placed = '';
+  function place() {
+    if (!wrap) return;
+    requestAnimationFrame(place);
+    if (document.fullscreenElement === wrap) return;
+    const host = document.querySelector('#movie_player');
+    const r = host ? host.getBoundingClientRect() : null;
+    const pos = r && r.width && r.height
+      ? `${r.left + scrollX},${r.top + scrollY},${r.width},${r.height}`
+      : 'none';
+    if (pos === placed) return;
+    placed = pos;
+    if (pos === 'none') {
+      wrap.style.display = 'none';
+      return;
+    }
+    wrap.style.display = '';
+    wrap.style.left = `${r.left + scrollX}px`;
+    wrap.style.top = `${r.top + scrollY}px`;
+    wrap.style.width = `${r.width}px`;
+    wrap.style.height = `${r.height}px`;
+  }
+
   function hidePlayer() {
+    if (wrap && document.fullscreenElement === wrap) document.exitFullscreen().catch(() => {});
     if (wrap) wrap.remove();
+    lastPage = '';
     wrap = null;
     frame = null;
+    placed = '';
     currentId = null;
     root.removeAttribute('data-an-yt');
+  }
+
+  // YouTube's own player buttons stay on the page (hidden): our controls use them for theater
+  // mode, next/previous and autoplay, so YouTube keeps doing what it normally does.
+  const nativeBtn = (sel) => document.querySelector(`#movie_player ${sel}`);
+  const shown = (b) => !!b && getComputedStyle(b).display !== 'none' && b.getAttribute('aria-disabled') !== 'true';
+
+  function pageState() {
+    const flexy = document.querySelector('ytd-watch-flexy');
+    const auto = nativeBtn('.ytp-autonav-toggle-button');
+    const video = currentVideo();
+    return {
+      theater: !!flexy && flexy.hasAttribute('theater'),
+      fs: !!wrap && document.fullscreenElement === wrap,
+      autoplay: !!auto && auto.getAttribute('aria-checked') === 'true',
+      hasAutoplay: !!auto && !(video && video.list),
+      hasNext: shown(nativeBtn('.ytp-next-button')),
+      hasPrev: !!(video && video.list) && shown(nativeBtn('.ytp-prev-button')),
+    };
+  }
+
+  function sendPage() {
+    if (!frame) return;
+    const s = JSON.stringify(pageState());
+    if (s === lastPage) return;
+    lastPage = s;
+    send({ type: 'page', page: JSON.parse(s) });
+  }
+
+  function onAction(name) {
+    if (name === 'fullscreen') {
+      if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+      else if (wrap) wrap.requestFullscreen().catch(() => {});
+    } else {
+      const sel = { theater: '.ytp-size-button', next: '.ytp-next-button', prev: '.ytp-prev-button', autoplay: '.ytp-autonav-toggle-button' }[name];
+      const b = sel && nativeBtn(sel);
+      if (b) b.click();
+    }
+    setTimeout(sendPage, 50);
   }
 
   function playNext() {
@@ -92,6 +165,7 @@
     root.toggleAttribute('data-an-noshorts', settings.enabled && settings.hideShorts);
     const video = settings.enabled && settings.ytPlayer ? currentVideo() : null;
     if (video) showPlayer(video); else hidePlayer();
+    if (wrap) sendPage();
   }
 
   // YouTube restarts its own player on navigation, autoplay and ads: stop it straight away.
@@ -106,7 +180,42 @@
     const d = e.data;
     if (!d || d.an !== 1) return;
     if (d.type === 'ended') playNext();
+    else if (d.type === 'action' && typeof d.name === 'string') onAction(d.name);
   });
+
+  // Keyboard shortcuts on the YouTube page go to our player instead of YouTube's (paused) one.
+  const FORWARD = new Set([' ', 'k', 'K', 'j', 'J', 'l', 'L', 'm', 'M', 'c', 'C', '<', '>', 'Home', 'End',
+    'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9']);
+  window.addEventListener('keydown', (e) => {
+    if (!frame || !root.hasAttribute('data-an-yt') || e.ctrlKey || e.metaKey || e.altKey) return;
+    const t = e.composedPath()[0];
+    if (t instanceof Element && (t.isContentEditable || t.closest('input, textarea, select, [contenteditable]'))) return;
+    if (e.key === ' ' && t instanceof Element && t.closest('button, a, [role="button"], tp-yt-paper-item')) return;
+    if (e.key === 'f' || e.key === 'F') onAction('fullscreen');
+    else if (e.key === 't' || e.key === 'T') { if (document.fullscreenElement !== wrap) onAction('theater'); }
+    else if (e.shiftKey && e.key === 'N') onAction('next');
+    else if (e.shiftKey && e.key === 'P') onAction('prev');
+    else if (FORWARD.has(e.key)) send({ type: 'key', key: e.key, shift: e.shiftKey });
+    else return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  }, true);
+
+  // Timestamps in the description and comments (links to this same video with &t=) seek our player.
+  document.addEventListener('click', (e) => {
+    if (!frame || !root.hasAttribute('data-an-yt') || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    const a = e.target instanceof Element && e.target.closest('a[href*="t="]');
+    if (!a) return;
+    let u;
+    try { u = new URL(a.href, location.href); } catch { return; }
+    if (u.pathname !== '/watch' || u.searchParams.get('v') !== currentId || !u.searchParams.has('t')) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    send({ type: 'seek', t: parseTime(u.searchParams.get('t')) });
+    wrap.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, true);
+
+  document.addEventListener('fullscreenchange', sendPage);
 
   document.addEventListener('yt-navigate-finish', tick);
   setInterval(tick, 250);

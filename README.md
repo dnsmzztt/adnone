@@ -45,6 +45,17 @@ tests/ios-crash-check.sh <udid-simulatore>
 
 - **YouTube su Chrome/Firefox**: il player incorporato viene caricato da una pagina dell'estensione;
   una regola `declarativeNetRequest` gli assegna un referrer (senza, YouTube dà l'errore 153).
+- **Player AdNone**: il player incorporato si carica senza i suoi comandi (`controls=0`) e
+  `player/player.js` disegna i nostri sopra (bianco e nero, pannello in vetro). Dentro il player
+  incorporato gira `youtube/bridge.js` (`world: MAIN`, solo Chrome/Firefox): riporta lo stato e
+  esegue i comandi con i metodi interni del player, compresa la qualità forzata dal popup (il
+  player incorporato ignora `vq=`). Senza bridge (Safari) si torna ai comandi del player incorporato.
+- **Pagina di YouTube** (`youtube/yt.js`): il nostro player sta in `<body>` e segue la posizione di
+  `#movie_player`, perché YouTube sposta il suo player nella pagina e spostare un iframe lo
+  ricarica. Modalità cinema, video successivo/precedente e riproduzione automatica usano i
+  pulsanti originali (nascosti) di YouTube; le scorciatoie da tastiera e i timestamp cliccati
+  nella pagina vanno al nostro player.
+- **Icone**: `assets/icon.svg` → `npm run icons` genera le PNG dell'estensione e dell'app Safari.
 - **YouTube su Safari**: Safari non applica quella regola, quindi il player deve essere ospitato
   da una pagina web vera (da pubblicare sul dominio del prodotto). Da completare.
 - **Limiti di Safari**: Safari converte le regole in un content blocker e va in crash oltre un certo

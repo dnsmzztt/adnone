@@ -1,0 +1,224 @@
+// Runs in the page world of YouTube's embedded player, only when our player page (player/player.html)
+// loaded it. The embed is loaded without its own controls; our page draws YouTube-style controls on
+// top of it. This bridge reports the player state to our page and runs the commands it sends, using
+// the player's own methods (the same ones YouTube's controls and quality menu use).
+(() => {
+  const params = new URLSearchParams(location.search);
+  if (params.get('an_embed') !== '1' || window.parent === window) return;
+  const root = document.documentElement;
+  root.classList.add('an-embed');
+
+  // Our page draws the controls, so what is left of the embed's own UI goes. A constructed style
+  // sheet is used because the embed's CSP does not apply to it and it needs no extension URL.
+  const CSS = `
+html.an-embed :is(
+  .ytp-chrome-top,
+  .ytp-chrome-bottom,
+  .ytp-gradient-top,
+  .ytp-gradient-bottom,
+  .ytp-large-play-button,
+  .ytp-pause-overlay,
+  .ytp-pause-overlay-container,
+  .ytp-watermark,
+  .ytp-youtube-button,
+  .ytp-ce-element,
+  .ytp-cards-teaser,
+  .ytp-cards-button,
+  .ytp-paid-content-overlay,
+  .ytp-impression-link,
+  .ytp-contextmenu,
+  .ytp-bezel,
+  .ytp-bezel-text-wrapper,
+  .iv-branding,
+  .html5-endscreen,
+  .videowall-endscreen
+) {
+  display: none !important;
+}
+
+html.an-embed .ytp-caption-window-container {
+  transition: transform 0.25s cubic-bezier(0.4, 0, 1, 1);
+}
+html.an-embed.an-ctl .ytp-caption-window-container {
+  transform: translateY(-52px);
+}
+`;
+  const sheet = new CSSStyleSheet();
+  sheet.replaceSync(CSS);
+  const adopt = () => {
+    if (!document.adoptedStyleSheets.includes(sheet)) document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+  };
+  adopt();
+
+  // Highest first, as YouTube lists them. large = 480p, medium = 360p, small = 240p, tiny = 144p.
+  const ORDER = ['highres', 'hd2880', 'hd2160', 'hd1440', 'hd1080', 'hd720', 'large', 'medium', 'small', 'tiny'];
+  const LABEL = { highres: '4320p', hd2880: '2880p', hd2160: '2160p', hd1440: '1440p', hd1080: '1080p', hd720: '720p', large: '480p', medium: '360p', small: '240p', tiny: '144p' };
+
+  let forced = params.get('an_q') || 'auto'; // quality chosen in the popup ('auto', 'max' or a label)
+  let qMode = 'auto';                         // what the viewer sees selected in the quality menu
+  let doneFor = null;                         // video id the popup quality was applied to
+
+  const player = () => {
+    const p = document.getElementById('movie_player');
+    return p && typeof p.getPlayerState === 'function' ? p : null;
+  };
+  const call = (p, fn, ...args) => (typeof p[fn] === 'function' ? p[fn](...args) : undefined);
+  const videoId = (p) => (call(p, 'getVideoData') || {}).video_id || '';
+
+  function pickQuality(levels, target) {
+    const list = levels.filter((l) => ORDER.includes(l));
+    if (!list.length) return null;
+    if (target === 'max') return list[0];
+    const cap = ORDER.indexOf(target);
+    if (cap < 0) return null;
+    // The chosen quality, or the best one below it when the video does not have it.
+    return list.find((l) => ORDER.indexOf(l) >= cap) || list[list.length - 1];
+  }
+
+  function setQuality(p, q) {
+    if (q === 'auto') {
+      call(p, 'setPlaybackQualityRange', 'auto', 'auto');
+      return true;
+    }
+    call(p, 'setPlaybackQualityRange', q, q);
+    call(p, 'setPlaybackQuality', q);
+    return call(p, 'getPlaybackQuality') === q;
+  }
+
+  function applyForced(p) {
+    const id = videoId(p);
+    if (!id || doneFor === id) return;
+    if (forced === 'auto') {
+      qMode = 'auto';
+      doneFor = id;
+      return;
+    }
+    const want = pickQuality(call(p, 'getAvailableQualityLevels') || [], forced);
+    if (!want) return; // levels not known yet: try again on the next tick
+    qMode = want;
+    if (setQuality(p, want)) doneFor = id;
+  }
+
+  // Captions: the list comes from the player response; the captions module shows the chosen track.
+  function captionTracks(p) {
+    const pr = call(p, 'getPlayerResponse');
+    const list = pr && pr.captions && pr.captions.playerCaptionsTracklistRenderer
+      && pr.captions.playerCaptionsTracklistRenderer.captionTracks;
+    return (list || []).map((t) => ({
+      lang: t.languageCode,
+      kind: t.kind || '',
+      name: (t.name && (t.name.simpleText || (t.name.runs || []).map((r) => r.text).join(''))) || t.languageCode,
+    }));
+  }
+
+  function currentCaption(p) {
+    try {
+      const t = call(p, 'getOption', 'captions', 'track');
+      return t && t.languageCode ? { lang: t.languageCode, kind: t.kind || '' } : null;
+    } catch { return null; }
+  }
+
+  function setCaption(p, track) {
+    if (!track) {
+      call(p, 'unloadModule', 'captions');
+      return;
+    }
+    call(p, 'loadModule', 'captions');
+    let tries = 0;
+    const attempt = () => {
+      let list = [];
+      try { list = call(p, 'getOption', 'captions', 'tracklist') || []; } catch { /* module loading */ }
+      const match = list.find((t) => t.languageCode === track.lang && (t.kind || '') === track.kind)
+        || list.find((t) => t.languageCode === track.lang);
+      if (match) call(p, 'setOption', 'captions', 'track', match);
+      else if (++tries < 20) setTimeout(attempt, 150);
+      else call(p, 'setOption', 'captions', 'track', { languageCode: track.lang, kind: track.kind || undefined });
+    };
+    attempt();
+  }
+
+  function errorText() {
+    const e = document.querySelector('.ytp-error');
+    return e && e.offsetParent ? (e.innerText || '').trim().slice(0, 200) : '';
+  }
+
+  function state(p) {
+    const data = call(p, 'getVideoData') || {};
+    const levels = (call(p, 'getAvailableQualityLevels') || []).filter((l) => ORDER.includes(l));
+    const qData = call(p, 'getAvailableQualityData') || [];
+    const label = (q) => (qData.find((d) => d.quality === q) || {}).qualityLabel || LABEL[q] || q;
+    const now = call(p, 'getPlaybackQuality');
+    return {
+      an: 1,
+      type: 'state',
+      id: data.video_id || '',
+      title: data.title || '',
+      live: !!data.isLive,
+      state: call(p, 'getPlayerState'),
+      t: call(p, 'getCurrentTime') || 0,
+      d: call(p, 'getDuration') || 0,
+      loaded: call(p, 'getVideoLoadedFraction') || 0,
+      vol: call(p, 'getVolume') ?? 100,
+      muted: !!call(p, 'isMuted'),
+      rate: call(p, 'getPlaybackRate') || 1,
+      rates: call(p, 'getAvailablePlaybackRates') || [1],
+      q: now,
+      qLabel: now && ORDER.includes(now) ? label(now) : '',
+      qMode,
+      levels: levels.map((q) => ({ q, label: label(q) })),
+      tracks: captionTracks(p),
+      cc: currentCaption(p),
+      error: errorText(),
+    };
+  }
+
+  function report() {
+    adopt();
+    const p = player();
+    if (!p) return;
+    applyForced(p);
+    window.parent.postMessage(state(p), '*');
+  }
+
+  const COMMANDS = {
+    play: (p) => call(p, 'playVideo'),
+    pause: (p) => call(p, 'pauseVideo'),
+    seek: (p, t) => { if (Number.isFinite(t)) call(p, 'seekTo', Math.max(0, t), true); },
+    volume: (p, v) => {
+      if (!Number.isFinite(v)) return;
+      call(p, 'setVolume', Math.max(0, Math.min(100, Math.round(v))));
+      if (v > 0) call(p, 'unMute');
+    },
+    mute: (p, on) => call(p, on ? 'mute' : 'unMute'),
+    rate: (p, r) => { if (Number.isFinite(r)) call(p, 'setPlaybackRate', r); },
+    quality: (p, q) => {
+      if (q !== 'auto' && !ORDER.includes(q)) return;
+      qMode = q;
+      doneFor = videoId(p); // the viewer's choice wins over the popup until the next video
+      setQuality(p, q);
+    },
+    forceQuality: (p, q) => {
+      if (q !== 'auto' && q !== 'max' && !ORDER.includes(q)) return;
+      forced = q;
+      doneFor = null;
+      if (q === 'auto') setQuality(p, 'auto');
+    },
+    captions: (p, track) => {
+      if (track && (typeof track.lang !== 'string' || typeof track.kind !== 'string')) return;
+      setCaption(p, track || null);
+    },
+    controls: (_p, visible) => root.classList.toggle('an-ctl', !!visible),
+  };
+
+  window.addEventListener('message', (e) => {
+    if (e.source !== window.parent) return;
+    const d = e.data;
+    if (!d || d.an !== 1 || d.type !== 'cmd' || !Object.hasOwn(COMMANDS, d.fn)) return;
+    const p = player();
+    if (!p) return;
+    COMMANDS[d.fn](p, ...(Array.isArray(d.args) ? d.args : []));
+    report();
+  });
+
+  setInterval(report, 250);
+})();

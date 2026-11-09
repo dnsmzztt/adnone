@@ -43,6 +43,13 @@ function manifestFor(target) {
       { resources: ['cosmetic/shards/*'], matches: ['<all_urls>'] },
     ],
   };
+  if (target !== 'safari') {
+    // Inside YouTube's embed: the bridge our controls drive it with (Safari: the YouTube player is
+    // not ready there yet; without the bridge our page falls back to the embed's own controls).
+    m.content_scripts.push({
+      matches: ['*://www.youtube.com/embed/*'], js: ['youtube/bridge.js'], run_at: 'document_start', all_frames: true, world: 'MAIN',
+    });
+  }
   if (target === 'chrome') {
     m.background = { service_worker: 'background.js' };
     m.minimum_chrome_version = '121';

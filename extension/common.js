@@ -8,6 +8,8 @@
     privacy: true,      // block trackers (EasyPrivacy)
     ytPlayer: true,     // YouTube: play videos in the ad-free embedded player
     hideShorts: false,  // YouTube: hide Shorts shelves and links
+    ytForceQuality: false, // YouTube: force the player quality instead of YouTube's automatic choice
+    ytQuality: 'max',   // 'max' or a YouTube quality label (hd2160, hd1440, hd1080, hd720, large, medium)
     allowlist: [],      // sites where blocking is off
   };
 
@@ -30,5 +32,6 @@
     // our player page carry EMBED_MARK and get this referrer from a declarativeNetRequest rule.
     EMBED_REFERRER: 'https://adnone.app/',
     EMBED_MARK: 'an_embed',
+    QUALITY_PARAM: 'an_q', // quality the embed should use (read by youtube/quality.js)
   };
 })();

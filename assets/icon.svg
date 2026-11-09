@@ -1,11 +1,36 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- AdNone: the empty-set sign (∅, "none") in white on a black glass tile. -->
   <defs>
-    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#ff6a4d"/>
-      <stop offset="1" stop-color="#e3172f"/>
+    <clipPath id="tile"><rect x="0" y="0" width="128" height="128" rx="28.6"/></clipPath>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3a3a3d"/>
+      <stop offset="0.55" stop-color="#151516"/>
+      <stop offset="1" stop-color="#050505"/>
     </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.08" r="0.75">
+      <stop offset="0" stop-color="#fff" stop-opacity="0.22"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="edge" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity="0.45"/>
+      <stop offset="0.4" stop-color="#fff" stop-opacity="0.06"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0.12"/>
+    </linearGradient>
+    <linearGradient id="mark" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#c9c9ce"/>
+    </linearGradient>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="3" stdDeviation="3.2" flood-color="#000" flood-opacity="0.55"/>
+    </filter>
   </defs>
-  <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#g)"/>
-  <circle cx="64" cy="64" r="34" fill="none" stroke="#fff" stroke-width="12"/>
-  <line x1="40" y1="88" x2="88" y2="40" stroke="#fff" stroke-width="12" stroke-linecap="round"/>
+  <g clip-path="url(#tile)">
+    <rect width="128" height="128" fill="url(#bg)"/>
+    <rect width="128" height="128" fill="url(#glow)"/>
+    <rect x="0.75" y="0.75" width="126.5" height="126.5" rx="27.9" fill="none" stroke="url(#edge)" stroke-width="1.5"/>
+  </g>
+  <g filter="url(#shadow)" fill="none" stroke="url(#mark)" stroke-width="9" stroke-linecap="round">
+    <circle cx="64" cy="64" r="27"/>
+    <line x1="37" y1="91" x2="91" y2="37"/>
+  </g>
 </svg>
