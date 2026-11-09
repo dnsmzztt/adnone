@@ -7,7 +7,8 @@
     "test:firefox": "npm run build && node tests/e2e-firefox.mjs",
     "filters": "node scripts/build-filters.mjs --download",
     "build": "node scripts/build.mjs",
-    "icons": "node scripts/render-icons.mjs"
+    "icons": "node scripts/render-icons.mjs",
+    "package": "npm run build && node scripts/package.mjs"
   },
   "keywords": [],
   "author": "",

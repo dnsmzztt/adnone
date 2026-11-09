@@ -19,6 +19,18 @@ le pagine aperte.
 3. **Carica estensione non pacchettizzata** → scegli la cartella `dist/chrome`.
 4. Disattiva GoodTube e uBlock mentre provi AdNone, così vedi cosa fa davvero.
 
+## Condividerlo con gli amici
+
+```bash
+npm run package
+```
+
+Crea in `dist/`:
+- `AdNone-chrome-<versione>.zip`: una cartella "AdNone" con l'estensione e `LEGGIMI.txt` (istruzioni
+  in italiano). Si installa in Chrome, Edge, Brave, Arc con "Carica estensione non pacchettizzata".
+- `AdNone-firefox-<versione>.zip`: da caricare su addons.mozilla.org come estensione "non elencata"
+  per farla firmare; Mozilla restituisce un `.xpi` installabile con un clic in Firefox.
+
 ## Struttura
 
 | Percorso | Cosa contiene |
