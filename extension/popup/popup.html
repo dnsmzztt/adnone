@@ -6,88 +6,93 @@
   <link rel="stylesheet" href="popup.css">
 </head>
 <body>
-  <header class="glass">
-    <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="../icons/logo-white-96.png">
-      <img src="../icons/icon-96.png" alt="" width="44" height="44">
-    </picture>
+  <!-- Same icon language as the player: 24×24, rounded 1.8px strokes. -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-power" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3.5v7.5"/><path d="M7.2 6.5a7.6 7.6 0 1 0 9.6 0"/></g></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c2.4 2.6 3.6 5.6 3.6 9s-1.2 6.4-3.6 9c-2.4-2.6-3.6-5.6-3.6-9S9.6 5.6 12 3z"/></g></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M7.5 5.3v13.4c0 .9 1 1.5 1.8 1l10.4-6.7a1.2 1.2 0 0 0 0-2L9.3 4.3c-.8-.5-1.8.1-1.8 1z"/></symbol>
+    <symbol id="i-hd" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7.5h9m4 0h3M4 16.5h3m4 0h9"/><circle cx="15" cy="7.5" r="2.2"/><circle cx="9" cy="16.5" r="2.2"/></g></symbol>
+    <symbol id="i-shorts" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="3.5" width="10" height="17" rx="2.6"/><path d="M4.5 19.5 19.5 4.5"/></g></symbol>
+    <symbol id="i-eye-off" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.6 12s3.4-6.3 9.4-6.3 9.4 6.3 9.4 6.3-3.4 6.3-9.4 6.3S2.6 12 2.6 12z"/><circle cx="12" cy="12" r="2.8"/><path d="M4.5 19.5 19.5 4.5"/></g></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M9.5 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.6l4.3 4.3L19 7.2" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  </svg>
+
+  <header>
+    <!-- The target: the arrow sits in the bullseye while AdNone is on; turned off, it flies away
+         (popup.css), and it flies back in when AdNone is turned on again. -->
+    <!-- The target: the arrow sits in the bullseye while AdNone is on; turned off, it flies away
+         (popup.css), and it flies back in when AdNone is turned on again. -->
+    <!-- The target: the arrow sits in the bullseye while AdNone is on; turned off, it flies away
+         (popup.css), and it flies back in when AdNone is turned on again. -->
+    <svg class="mark" viewBox="17.5 9.32 73.18 73.18" aria-hidden="true">
+      <defs><linearGradient id="mark-ink" gradientUnits="userSpaceOnUse" x1="17.5" y1="9.32" x2="90.68" y2="82.5"><stop offset="0" style="stop-color:var(--ink-1, #7a7a80)"/><stop offset="1" style="stop-color:var(--ink-2, #18181a)"/></linearGradient></defs>
+      <circle cx="50" cy="50" r="25.0" fill="none" stroke="url(#mark-ink)" stroke-width="10.0"/><circle cx="50" cy="50" r="11.4" fill="url(#mark-ink)"/><g class="arrow"><line x1="50.0" y1="50.0" x2="68.38" y2="31.62" stroke="url(#mark-ink)" stroke-width="5.4" stroke-linecap="round"/><path d="M68.03 31.97L88.18 23.7L79.27 20.73L76.3 11.82Z" fill="url(#mark-ink)" stroke="url(#mark-ink)" stroke-width="3" stroke-linejoin="round"/></g>
+    </svg>
     <div class="brand">
       <h1>AdNone</h1>
-      <div class="status"><span class="dot"></span><span id="status">Protezione attiva</span></div>
+      <div class="status" id="status">Protezione attiva</div>
     </div>
-    <label class="switch" title="Protezione attiva">
-      <input type="checkbox" id="enabled" aria-label="Protezione attiva"><span></span>
+    <label class="power glass" title="Accendi o spegni AdNone">
+      <input type="checkbox" id="enabled" aria-label="Protezione attiva">
+      <svg><use href="#i-power"/></svg>
     </label>
   </header>
 
   <main>
-    <section id="site" hidden>
-      <h2>Questo sito</h2>
-      <div class="group glass">
-        <div class="row">
-          <div class="text">
-            <div class="label">Blocca pubblicità</div>
-            <div class="hint" id="host"></div>
-          </div>
-          <label class="switch"><input type="checkbox" id="siteOn" aria-label="Blocca pubblicità su questo sito"><span></span></label>
+    <div class="card glass" id="site" hidden>
+      <div class="row">
+        <svg class="icon"><use href="#i-globe"/></svg>
+        <div class="text">
+          <div class="label">Blocca su questo sito</div>
+          <div class="hint" id="host"></div>
         </div>
+        <label class="switch"><input type="checkbox" id="siteOn" aria-label="Blocca su questo sito"><span class="knob"><svg><use href="#i-check"/></svg></span></label>
       </div>
       <div class="note" id="reloadHint" hidden>La pagina si ricarica per applicare la modifica.</div>
-    </section>
+    </div>
 
-    <section class="needs-on">
-      <h2>YouTube</h2>
-      <div class="group glass">
-        <div class="row">
-          <div class="text">
-            <div class="label">Senza pubblicità</div>
-            <div class="hint">Video nel player AdNone</div>
-          </div>
-          <label class="switch"><input type="checkbox" id="ytPlayer" aria-label="YouTube senza pubblicità"><span></span></label>
+    <div class="card glass needs-on">
+      <div class="card-title">YouTube</div>
+      <div class="row">
+        <svg class="icon"><use href="#i-play"/></svg>
+        <div class="text">
+          <div class="label">Senza pubblicità</div>
+          <div class="hint">Video nel player AdNone</div>
         </div>
-        <div class="row">
-          <div class="text">
-            <div class="label">Forza la qualità</div>
-            <div class="hint">Altrimenti la sceglie YouTube</div>
-          </div>
-          <label class="switch"><input type="checkbox" id="ytForceQuality" aria-label="Forza la qualità video"><span></span></label>
-        </div>
-        <div class="row" id="qualityRow" hidden>
-          <label class="label" for="ytQuality">Qualità</label>
-          <div class="select">
-            <select id="ytQuality">
-              <option value="max">Massima</option>
-              <option value="hd2160">2160p · 4K</option>
-              <option value="hd1440">1440p</option>
-              <option value="hd1080">1080p</option>
-              <option value="hd720">720p</option>
-              <option value="large">480p</option>
-              <option value="medium">360p</option>
-            </select>
-          </div>
-        </div>
-        <div class="row">
-          <div class="text"><div class="label">Nascondi gli Shorts</div></div>
-          <label class="switch"><input type="checkbox" id="hideShorts" aria-label="Nascondi gli Shorts"><span></span></label>
-        </div>
+        <label class="switch"><input type="checkbox" id="ytPlayer" aria-label="YouTube senza pubblicità"><span class="knob"><svg><use href="#i-check"/></svg></span></label>
       </div>
-    </section>
+      <button class="row picker" id="qualityBtn" aria-expanded="false" aria-controls="qualityList">
+        <svg class="icon"><use href="#i-hd"/></svg>
+        <div class="text">
+          <div class="label">Qualità video</div>
+          <div class="hint" id="qualityHint">La sceglie YouTube</div>
+        </div>
+        <span class="value" id="qualityValue">Automatica</span>
+        <svg class="chevron"><use href="#i-chevron"/></svg>
+      </button>
+      <div class="options" id="qualityList" role="listbox" aria-label="Qualità video" hidden></div>
+      <div class="row">
+        <svg class="icon"><use href="#i-shorts"/></svg>
+        <div class="text"><div class="label">Nascondi gli Shorts</div></div>
+        <label class="switch"><input type="checkbox" id="hideShorts" aria-label="Nascondi gli Shorts"><span class="knob"><svg><use href="#i-check"/></svg></span></label>
+      </div>
+    </div>
 
-    <section class="needs-on">
-      <h2>Privacy</h2>
-      <div class="group glass">
-        <div class="row">
-          <div class="text">
-            <div class="label">Blocca i tracker</div>
-            <div class="hint">Statistiche e profilazione (EasyPrivacy)</div>
-          </div>
-          <label class="switch"><input type="checkbox" id="privacy" aria-label="Blocca i tracker"><span></span></label>
+    <div class="card glass needs-on">
+      <div class="card-title">Privacy</div>
+      <div class="row">
+        <svg class="icon"><use href="#i-eye-off"/></svg>
+        <div class="text">
+          <div class="label">Blocca i tracker</div>
+          <div class="hint">Statistiche e profilazione</div>
         </div>
+        <label class="switch"><input type="checkbox" id="privacy" aria-label="Blocca i tracker"><span class="knob"><svg><use href="#i-check"/></svg></span></label>
       </div>
-    </section>
+    </div>
   </main>
 
-  <footer>Filtri EasyList, EasyList Italy, EasyPrivacy</footer>
+  <footer>Filtri EasyList · EasyList Italy · EasyPrivacy</footer>
   <script src="../common.js"></script>
   <script src="popup.js"></script>
 </body>

@@ -39,25 +39,56 @@ async function applySettings() {
 api.runtime.onInstalled.addListener(applySettings);
 if (api.runtime.onStartup) api.runtime.onStartup.addListener(applySettings);
 api.storage.onChanged.addListener((changes, area) => {
-  if (area === 'local' && Object.keys(changes).some((k) => k !== 'toolbarDark')) applySettings();
+  if (area !== 'local') return;
+  if (Object.keys(changes).some((k) => k !== 'toolbarDark')) applySettings();
+  updateIcons();
 });
 applySettings();
 
-// Toolbar icon: black tile on light browser themes, white tile on dark ones (where a black tile
-// disappears). content/theme.js and the popup report the theme. Firefox does this by itself with
-// action.theme_icons in the manifest.
-const TOOLBAR_ICONS = {
-  light: { 16: 'icons/icon-16.png', 32: 'icons/icon-32.png' },
-  dark: { 16: 'icons/toolbar-white-16.png', 32: 'icons/toolbar-white-32.png' },
-};
-function setToolbarIcon(dark) {
-  Promise.resolve(api.action.setIcon({ path: dark ? TOOLBAR_ICONS.dark : TOOLBAR_ICONS.light })).catch(() => {});
+// ---- Toolbar icon ----
+// A target with an arrow in the bullseye while AdNone is on; the arrow is gone when AdNone is off,
+// everywhere or on the site in that tab. Black on light toolbars, white on dark ones. Firefox's and Safari's background pages can
+// ask the theme themselves; Chrome's service worker hears it from content/state.js and the popup.
+// The tabs on a site where AdNone is off are reported by content/state.js too.
+const pageTheme = globalThis.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null;
+let toolbarDark = pageTheme ? pageTheme.matches : false;
+const offTabs = new Set();
+
+function mark(off) {
+  const name = `icons/toolbar-${off ? 'off' : 'on'}-${toolbarDark ? 'white' : 'black'}`;
+  return { 16: `${name}-16.png`, 32: `${name}-32.png` };
 }
-if (!(api.runtime.getManifest().action || {}).theme_icons) {
-  api.runtime.onMessage.addListener((msg, sender) => {
-    if (sender.id !== api.runtime.id || !msg || msg.an !== 'theme' || typeof msg.dark !== 'boolean') return;
-    api.storage.local.set({ toolbarDark: msg.dark });
-    setToolbarIcon(msg.dark);
-  });
-  api.storage.local.get('toolbarDark').then(({ toolbarDark }) => { if (toolbarDark) setToolbarIcon(true); });
+const setIcon = (details) => Promise.resolve(api.action.setIcon(details)).catch(() => {});
+
+async function updateIcons() {
+  const s = await getSettings();
+  await setIcon({ path: mark(!s.enabled) });
+  for (const tabId of offTabs) setIcon({ tabId, path: mark(true) });
 }
+
+api.runtime.onMessage.addListener((msg, sender) => {
+  if (sender.id !== api.runtime.id || !msg || msg.an !== 'state') return;
+  if (typeof msg.dark === 'boolean' && !pageTheme) {
+    toolbarDark = msg.dark;
+    api.storage.local.set({ toolbarDark: msg.dark }); // updateIcons() runs from storage.onChanged
+  }
+  if (msg.siteOff === true && sender.tab && sender.tab.id !== undefined) {
+    offTabs.add(sender.tab.id);
+    setIcon({ tabId: sender.tab.id, path: mark(true) });
+  }
+});
+
+// A tab that navigates goes back to the global icon until its new page says otherwise.
+api.tabs.onUpdated.addListener((tabId, info) => {
+  if (info.status !== 'loading' || !offTabs.delete(tabId)) return;
+  getSettings().then((s) => setIcon({ tabId, path: mark(!s.enabled) }));
+});
+api.tabs.onRemoved.addListener((tabId) => offTabs.delete(tabId));
+
+if (pageTheme) {
+  pageTheme.addEventListener('change', () => { toolbarDark = pageTheme.matches; updateIcons(); });
+  updateIcons();
+} else {
+  api.storage.local.get('toolbarDark').then(({ toolbarDark: dark }) => { toolbarDark = !!dark; updateIcons(); });
+}
+

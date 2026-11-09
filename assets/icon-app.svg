@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- AdNone logo (48 px and up, store, Safari app): the target with the arrow in the bullseye, grey gradient on white: the iOS app icon is opaque and full bleed. -->
+  <defs><linearGradient id="ink" gradientUnits="userSpaceOnUse" x1="17.5" y1="9.32" x2="90.68" y2="82.5"><stop offset="0" style="stop-color:#7a7a80"/><stop offset="1" style="stop-color:#18181a"/></linearGradient></defs>
+  <rect width="128" height="128" fill="#ffffff"/>
+  <g transform="translate(-6.96 3.77) scale(1.3118)"><circle cx="50" cy="50" r="25.0" fill="none" stroke="url(#ink)" stroke-width="10.0"/><circle cx="50" cy="50" r="11.4" fill="url(#ink)"/><g><line x1="50.0" y1="50.0" x2="68.38" y2="31.62" stroke="url(#ink)" stroke-width="5.4" stroke-linecap="round"/><path d="M68.03 31.97L88.18 23.7L79.27 20.73L76.3 11.82Z" fill="url(#ink)" stroke="url(#ink)" stroke-width="3" stroke-linejoin="round"/></g></g>
+</svg>

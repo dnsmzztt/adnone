@@ -1,50 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
-  <!-- AdNone: the empty-set sign (∅, "none"). black liquid-glass tile, frosted white ∅.
-       Layers: tile, top light, diagonal reflection, specular rim; then the mark as a glass tube
-       (shadow, body, top highlight). -->
-  <defs>
-    <clipPath id="ktile"><rect width="128" height="128" rx="28.6"/></clipPath>
-    <linearGradient id="kbg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3d3d42"/><stop offset="0.5" stop-color="#141416"/><stop offset="1" stop-color="#040404"/></linearGradient>
-    <radialGradient id="kglow" cx="0.3" cy="0" r="0.9">
-      <stop offset="0" stop-color="#fff" stop-opacity="0.3"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
-    </radialGradient>
-    <linearGradient id="kband" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0.38" stop-color="#fff" stop-opacity="0"/><stop offset="0.5" stop-color="#fff" stop-opacity="0.07"/><stop offset="0.62" stop-color="#fff" stop-opacity="0"/>
-    </linearGradient>
-    <linearGradient id="krim" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#fff" stop-opacity="0.65"/><stop offset="0.35" stop-color="#fff" stop-opacity="0.06"/>
-      <stop offset="0.7" stop-color="#fff" stop-opacity="0.02"/><stop offset="1" stop-color="#fff" stop-opacity="0.22"/>
-    </linearGradient>
-    <linearGradient id="kmark" x1="0" y1="30" x2="0" y2="98" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ffffff" stop-opacity="0.97"/><stop offset="1" stop-color="#d4d4da" stop-opacity="0.92"/></linearGradient>
-    <linearGradient id="khi" x1="0" y1="34" x2="0" y2="78" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#ffffff" stop-opacity="0.95"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
-    </linearGradient>
-    <linearGradient id="kshade" x1="0" y1="50" x2="0" y2="100" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#000000" stop-opacity="0"/><stop offset="1" stop-color="#000000" stop-opacity="0.16"/>
-    </linearGradient>
-    <filter id="kshadow" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="3.5" stdDeviation="3.4" flood-color="#000" flood-opacity="0.55"/>
-    </filter>
-  </defs>
-  <g clip-path="url(#ktile)">
-    <rect width="128" height="128" fill="url(#kbg)"/>
-    <rect width="128" height="128" fill="url(#kglow)"/>
-    <rect width="128" height="128" fill="url(#kband)"/>
-    <rect x="0.9" y="0.9" width="126.2" height="126.2" rx="27.8" fill="none" stroke="url(#krim)" stroke-width="1.8"/>
-    
-  </g>
-  <g fill="none" stroke-linecap="round">
-    <g filter="url(#kshadow)" stroke="url(#kmark)" stroke-width="10">
-      <circle cx="64" cy="64" r="27"/>
-      <line x1="37" y1="91" x2="91" y2="37"/>
-    </g>
-    <g stroke="url(#kshade)" stroke-width="10">
-      <circle cx="64" cy="64" r="27"/>
-      <line x1="37" y1="91" x2="91" y2="37"/>
-    </g>
-    <g stroke="url(#khi)" stroke-width="2.6" transform="translate(-0.6 -2.6)">
-      <path d="M41.6 52.4a27 27 0 0 1 22.4-15.4"/>
-      <line x1="58" y1="70" x2="88.6" y2="39.4"/>
-    </g>
-  </g>
+  <!-- AdNone logo (48 px and up, store, Safari app): the target with the arrow in the bullseye, grey gradient. -->
+  <defs><linearGradient id="ink" gradientUnits="userSpaceOnUse" x1="17.5" y1="9.32" x2="90.68" y2="82.5"><stop offset="0" style="stop-color:#7a7a80"/><stop offset="1" style="stop-color:#18181a"/></linearGradient></defs>
+  <g transform="translate(-29.13 -15.05) scale(1.7218)"><circle cx="50" cy="50" r="25.0" fill="none" stroke="url(#ink)" stroke-width="10.0"/><circle cx="50" cy="50" r="11.4" fill="url(#ink)"/><g><line x1="50.0" y1="50.0" x2="68.38" y2="31.62" stroke="url(#ink)" stroke-width="5.4" stroke-linecap="round"/><path d="M68.03 31.97L88.18 23.7L79.27 20.73L76.3 11.82Z" fill="url(#ink)" stroke="url(#ink)" stroke-width="3" stroke-linejoin="round"/></g></g>
 </svg>

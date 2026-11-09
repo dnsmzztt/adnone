@@ -37,6 +37,8 @@ function manifestFor(target) {
         all_frames: true,
       },
       { matches: YT, js: ['common.js', 'youtube/yt.js'], css: ['youtube/yt.css'], run_at: 'document_start' },
+      // Tells the toolbar icon about this tab: AdNone off on this site, dark browser theme.
+      { matches: ['<all_urls>'], js: ['common.js', 'content/state.js'], run_at: 'document_idle' },
     ],
     web_accessible_resources: [
       { resources: ['player/*', 'common.js'], matches: YT },
@@ -51,15 +53,9 @@ function manifestFor(target) {
     });
   }
   if (target === 'chrome') {
-    // Reports the browser's theme so the toolbar icon can switch to its white tile on dark toolbars.
-    m.content_scripts.push({ matches: ['<all_urls>'], js: ['content/theme.js'], run_at: 'document_idle' });
     m.background = { service_worker: 'background.js' };
     m.minimum_chrome_version = '121';
   } else if (target === 'firefox') {
-    // Firefox picks the toolbar icon by theme itself ("light" = the icon for dark themes).
-    m.action.theme_icons = [16, 32].map((size) => ({
-      light: `icons/toolbar-white-${size}.png`, dark: `icons/icon-${size}.png`, size,
-    }));
     m.background = { scripts: ['common.js', 'background.js'] };
     m.browser_specific_settings = {
       gecko: { id: 'adnone@tokiostudio.it', strict_min_version: '128.0' },

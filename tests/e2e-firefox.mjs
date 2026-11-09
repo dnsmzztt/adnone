@@ -42,7 +42,8 @@ const browser = await puppeteer.launch({
   browser: 'firefox',
   executablePath: findFirefox(),
   headless: !process.argv.includes('--headful'),
-  extraPrefsFirefox: { 'media.autoplay.default': 0, 'media.autoplay.blocking_policy': 0, 'intl.accept_languages': 'it-IT,it' },
+  // media.volume_scale 0: the test videos play for real, and a headless browser still uses the speakers.
+  extraPrefsFirefox: { 'media.autoplay.default': 0, 'media.autoplay.blocking_policy': 0, 'media.volume_scale': '0.0', 'intl.accept_languages': 'it-IT,it' },
   defaultViewport: { width: 1400, height: 900 },
 });
 const addonId = await browser.installExtension(EXT);
@@ -85,7 +86,7 @@ if (!only || only === 'yt') {
   // throws because its ads are blocked, which is expected.
   page.on('pageerror', (e) => {
     const m = String(e.message || e);
-    if (!/sodar|googlesyndication|downloadable font|Cookie|CORS request did not succeed/.test(m + (e.stack || ''))) errors.push(m.slice(0, 160));
+    if (!/sodar|googlesyndication|downloadable font|Cookie|CORS request did not succeed/.test(m + (e.stack || ''))) errors.push(`${m.slice(0, 160)} @ ${String(e.stack || '').split('\n').slice(1, 3).join(' < ').slice(0, 220)}`);
   });
   let embedLoads = 0;
   page.on('framenavigated', (f) => { if (/youtube\.com\/embed\//.test(f.url())) embedLoads++; });
@@ -136,7 +137,8 @@ if (!only || only === 'yt') {
   a = b;
   await press('j');
   b = (await state()).t;
-  check(Math.abs(a - b - 10) < 0.3, 'YouTube: j goes back 10 s', (a - b).toFixed(2));
+  // Firefox can land a long backward seek on the nearest keyframe: a few tenths off is normal.
+  check(Math.abs(a - b - 10) < 0.6, 'YouTube: j goes back 10 s', (a - b).toFixed(2));
   await press('5', 1300);
   const s5 = await state();
   check(Math.abs(s5.t / s5.d - 0.5) < 0.03, 'YouTube: 5 jumps to 50%', (s5.t / s5.d).toFixed(3));

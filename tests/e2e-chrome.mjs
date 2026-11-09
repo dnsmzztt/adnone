@@ -25,7 +25,8 @@ const server = http.createServer((_q, r) => { r.setHeader('content-type', 'text/
 
 const browser = await puppeteer.launch({
   headless: !process.argv.includes('--headful'),
-  args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`, '--autoplay-policy=no-user-gesture-required', '--lang=it-IT', '--window-size=1280,900'],
+  // --mute-audio: the test videos play for real, and a headless browser still uses the speakers.
+  args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`, '--autoplay-policy=no-user-gesture-required', '--mute-audio', '--lang=it-IT', '--window-size=1280,900'],
   defaultViewport: { width: 1280, height: 860 },
 });
 const swTarget = await browser.waitForTarget((t) => t.type() === 'service_worker');
@@ -62,7 +63,8 @@ if (!only || only === 'ads') {
   await page.close();
 }
 
-// 2b. Toolbar icon follows the browser's theme (content/theme.js → background.js)
+// 2b. Toolbar icon: the target has its arrow while AdNone is on and loses it when AdNone is off
+//     (everywhere or on this site); light on dark browser themes. content/state.js reports the theme and the sites that are off.
 if (!only || only === 'ads') {
   const page = await browser.newPage();
   const toolbarDark = () => sw.evaluate(async () => (await chrome.storage.local.get('toolbarDark')).toolbarDark);
@@ -73,14 +75,28 @@ if (!only || only === 'ads') {
   await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'light' }]);
   await sleep(1200);
   const light = await toolbarDark();
+  check(dark === true && light === false, 'toolbar icon follows the dark/light theme', JSON.stringify({ dark, light }));
   const iconsOk = await sw.evaluate(async () => {
     try {
-      await chrome.action.setIcon({ path: { 16: 'icons/toolbar-white-16.png', 32: 'icons/toolbar-white-32.png' } });
-      await chrome.action.setIcon({ path: { 16: 'icons/icon-16.png', 32: 'icons/icon-32.png' } });
+      for (const state of ['on', 'off']) for (const color of ['black', 'white']) {
+        await chrome.action.setIcon({ path: { 16: `icons/toolbar-${state}-${color}-16.png`, 32: `icons/toolbar-${state}-${color}-32.png` } });
+      }
+      await updateIcons();
       return true;
     } catch (e) { return e.message; }
   });
-  check(dark === true && light === false && iconsOk === true, 'toolbar icon follows the dark/light theme', JSON.stringify({ dark, light, iconsOk }));
+  check(iconsOk === true, 'toolbar icons load (on/off, black/white)', String(iconsOk));
+  await sw.evaluate(() => chrome.storage.local.set({ allowlist: ['localhost'] }));
+  await sleep(500);
+  await page.reload({ waitUntil: 'load' });
+  await sleep(1200);
+  const offHere = await sw.evaluate(() => offTabs.size);
+  await sw.evaluate(() => chrome.storage.local.set({ allowlist: [] }));
+  await sleep(500);
+  await page.reload({ waitUntil: 'load' });
+  await sleep(800);
+  const offAfter = await sw.evaluate(() => offTabs.size);
+  check(offHere === 1 && offAfter === 0, 'icon loses its arrow on a site where AdNone is off, and gets it back', JSON.stringify({ offHere, offAfter }));
   await page.close();
 }
 
@@ -241,8 +257,11 @@ if (!only || only === 'yt') {
   const qMax = await waitQuality(page, (q) => q.now === q.levels[0]);
   check(qMax && qMax.now === qMax.levels[0], 'YouTube: "Massima" forces the highest quality', JSON.stringify(qMax));
   await sw.evaluate(() => chrome.storage.local.set({ ytQuality: 'hd720' }));
-  const q720 = await waitQuality(page, (q) => q.now === 'hd720');
-  check(q720 && q720.now === 'hd720', 'YouTube: "720p" forces 720p', JSON.stringify(q720));
+  // 720p, or the best below it when the video does not go that high (as bridge.js picks it).
+  const ORDER = ['highres', 'hd2880', 'hd2160', 'hd1440', 'hd1080', 'hd720', 'large', 'medium', 'small', 'tiny'];
+  const want720 = (q) => q.levels.filter((l) => ORDER.includes(l)).find((l) => ORDER.indexOf(l) >= ORDER.indexOf('hd720'));
+  const q720 = await waitQuality(page, (q) => q.now === want720(q));
+  check(q720 && q720.now === want720(q720), 'YouTube: "720p" forces 720p (or the best below it)', JSON.stringify(q720));
   await sw.evaluate(() => chrome.storage.local.set({ ytForceQuality: false, ytQuality: 'max' }));
 
   check(errors.length === 0, 'YouTube: no page errors from the extension', errors.slice(0, 3).join(' | '));

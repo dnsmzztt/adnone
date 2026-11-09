@@ -1,25 +1,21 @@
-/* AdNone popup: black and white liquid glass, like the player, on a diagonal gradient (white to
-   grey on the light theme, black to graphite on the dark one), lit from the top left like the rims. */
+/* AdNone popup, in the player's language: glass panels like its control bar, rows and options like
+   its settings menu, switches like its autoplay switch, the same icons. On a diagonal gradient:
+   white to grey on the light theme, black to graphite on the dark one. */
 :root {
   --grad: linear-gradient(155deg, #ffffff 0%, #ececf0 50%, #cdcdd4 100%);
   --base: #cdcdd4;
   --fg: #0b0b0c;
   --muted: rgb(20 20 24 / 0.55);
-  --sep: rgb(0 0 0 / 0.07);
-  --glass: linear-gradient(180deg, rgb(255 255 255 / 0.74), rgb(255 255 255 / 0.48));
-  --rim-top: rgb(255 255 255 / 1);
-  --rim-side: rgb(255 255 255 / 0.55);
-  --rim-edge: rgb(0 0 0 / 0.06);
-  --shadow: 0 10px 30px rgb(0 0 0 / 0.08), 0 1px 2px rgb(0 0 0 / 0.05);
-  --track: rgb(0 0 0 / 0.08);
-  --track-inset: inset 0 1px 2px rgb(0 0 0 / 0.12);
-  --on: linear-gradient(180deg, #3b3b40, #050505);
-  --knob: linear-gradient(180deg, #ffffff, #ececf0);
-  --knob-on: linear-gradient(180deg, #ffffff, #ececf0);
-  --knob-on-hi: inset 0 1px 0 #fff;
-  --fill: rgb(0 0 0 / 0.05);
+  --glass-bg: rgb(255 255 255 / 0.55);
+  --glass-edge: rgb(0 0 0 / 0.07);
+  --glass-hi: rgb(255 255 255 / 0.95);
+  --glass-shadow: 0 8px 28px rgb(0 0 0 / 0.08), 0 1px 2px rgb(0 0 0 / 0.04);
+  --hover: rgb(0 0 0 / 0.05);
+  --track: rgb(0 0 0 / 0.12);
+  --on: #0b0b0c;
+  --knob-on: #ffffff;
+  --glyph-on: #0b0b0c;
   --ease: cubic-bezier(0.32, 0.72, 0, 1);
-  --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
   color-scheme: light dark;
 }
 @media (prefers-color-scheme: dark) {
@@ -27,186 +23,191 @@
     --grad: linear-gradient(155deg, #000000 0%, #141416 48%, #3a3a3f 100%);
     --base: #3a3a3f;
     --fg: #ffffff;
-    --muted: rgb(235 235 245 / 0.55);
-    --sep: rgb(255 255 255 / 0.08);
-    --glass: linear-gradient(180deg, rgb(255 255 255 / 0.11), rgb(255 255 255 / 0.045));
-    --rim-top: rgb(255 255 255 / 0.42);
-    --rim-side: rgb(255 255 255 / 0.1);
-    --rim-edge: rgb(255 255 255 / 0.08);
-    --shadow: 0 12px 34px rgb(0 0 0 / 0.55), 0 1px 2px rgb(0 0 0 / 0.4);
-    --track: rgb(255 255 255 / 0.12);
-    --track-inset: inset 0 1px 3px rgb(0 0 0 / 0.5);
-    --on: linear-gradient(180deg, #ffffff, #dedee3);
-    --knob: linear-gradient(180deg, #ffffff, #e4e4e9);
-    --knob-on: linear-gradient(180deg, #3d3d42, #070708);
-    --knob-on-hi: inset 0 1px 0 rgb(255 255 255 / 0.28);
-    --fill: rgb(255 255 255 / 0.08);
+    --muted: rgb(255 255 255 / 0.55);
+    --glass-bg: rgb(22 22 24 / 0.45);
+    --glass-edge: rgb(255 255 255 / 0.14);
+    --glass-hi: rgb(255 255 255 / 0.2);
+    --glass-shadow: 0 10px 36px rgb(0 0 0 / 0.45);
+    --hover: rgb(255 255 255 / 0.1);
+    --track: rgb(255 255 255 / 0.2);
+    --on: #ffffff;
+    --knob-on: #1d1d1f;
+    --glyph-on: #ffffff;
   }
 }
 * { box-sizing: border-box; }
 html { background: var(--base); }
 body {
-  position: relative;
-  display: flow-root; /* keeps the header's top margin inside the gradient */
+  display: flow-root;
   margin: 0;
-  width: 344px;
-  overflow: hidden;
+  width: 336px;
   font: 13px/1.3 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Helvetica Neue", Arial, sans-serif;
   letter-spacing: -0.01em;
   color: var(--fg);
   background: var(--grad);
   -webkit-font-smoothing: antialiased;
+  user-select: none;
 }
 
-header, main, footer { position: relative; }
-
-/* ---- Liquid glass ---- */
+/* Glass, as in the player's control bar */
 .glass {
-  position: relative;
-  background: var(--glass);
-  -webkit-backdrop-filter: blur(14px) saturate(1.8);
-          backdrop-filter: blur(14px) saturate(1.8);
-  border-radius: 20px;
-  box-shadow:
-    inset 0 1px 0 var(--rim-top),
-    inset 0 0 0 0.5px var(--rim-edge),
-    var(--shadow);
-}
-/* Specular rim: bright at the top left, a faint return at the bottom right. */
-.glass::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  padding: 1px;
-  background: linear-gradient(140deg, var(--rim-top), var(--rim-side) 22%, transparent 45%, transparent 72%, var(--rim-side));
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-          mask-composite: exclude;
-  pointer-events: none;
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: blur(28px) saturate(1.7);
+          backdrop-filter: blur(28px) saturate(1.7);
+  border: 0.5px solid var(--glass-edge);
+  box-shadow: inset 0 1px 0 var(--glass-hi), var(--glass-shadow);
 }
 
 /* ---- Header ---- */
 header {
   display: flex;
   align-items: center;
-  gap: 12px;
-  margin: 14px 14px 0;
-  padding: 12px 14px 12px 12px;
+  gap: 11px;
+  padding: 16px 16px 12px 18px;
 }
-header picture { display: flex; flex: none; }
-header img {
-  border-radius: 11px;
-  box-shadow: 0 4px 14px rgb(0 0 0 / 0.22);
+/* ---- The target: the arrow sits in the bullseye while AdNone is on. Turned off, it pulls out and
+   flies away; turned on, it flies back and lands with a small thud. ---- */
+.mark { width: 36px; height: 36px; flex: none; margin: -1px 2px 0 0; overflow: visible; --ink-1: #7a7a80; --ink-2: #18181a; }
+@media (prefers-color-scheme: dark) { .mark { --ink-1: #ffffff; --ink-2: #c6c6cc; } }
+.mark .arrow { transition: transform 0.55s cubic-bezier(0.2, 1.5, 0.4, 1), opacity 0.15s ease-out; }
+body.off .mark .arrow {
+  transform: translate(30px, -30px);
+  opacity: 0;
+  transition: transform 0.45s cubic-bezier(0.5, 0, 0.75, 0), opacity 0.3s ease-in 0.15s;
+}
+@media (prefers-reduced-motion: reduce) { .mark .arrow, body.off .mark .arrow { transition: opacity 0.2s; transform: none; } }
+
+.brand { flex: 1; min-width: 0; }
+h1 { font-size: 17px; font-weight: 700; letter-spacing: -0.03em; margin: 0; }
+.status { color: var(--muted); font-size: 12px; margin-top: 1px; }
+
+/* On/off: a round glass button that lights up */
+.power {
+  position: relative;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+  cursor: pointer;
+  transition: background 0.3s var(--ease), color 0.3s var(--ease), box-shadow 0.3s var(--ease), transform 0.2s var(--ease);
+}
+.power input { position: absolute; opacity: 0; width: 0; height: 0; }
+.power svg { width: 20px; height: 20px; }
+.power:has(input:checked) {
+  background: var(--on);
+  color: var(--knob-on);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.3), 0 4px 16px rgb(0 0 0 / 0.25);
 }
 @media (prefers-color-scheme: dark) {
-  header img { box-shadow: 0 4px 16px rgb(0 0 0 / 0.6), 0 0 0 0.5px rgb(255 255 255 / 0.12); }
+  .power:has(input:checked) { box-shadow: 0 0 0 0.5px rgb(255 255 255 / 0.4), 0 0 22px rgb(255 255 255 / 0.22); }
 }
-.brand { flex: 1; min-width: 0; }
-h1 { font-size: 19px; font-weight: 700; letter-spacing: -0.025em; margin: 0; }
-.status { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; margin-top: 2px; }
-.dot {
-  width: 6px; height: 6px;
-  border-radius: 50%;
-  background: var(--fg);
-  box-shadow: 0 0 6px var(--fg);
-  opacity: 0.85;
-  transition: all 0.3s var(--ease);
-}
-body.off .dot { background: transparent; box-shadow: inset 0 0 0 1px var(--muted); }
+.power:active { transform: scale(0.93); }
+.power:has(input:focus-visible) { outline: 2px solid var(--fg); outline-offset: 2px; }
 
-main { padding: 0 14px; }
-section { margin-top: 16px; }
-h2 {
-  margin: 0 0 7px 14px;
-  font-size: 11px;
+/* ---- Cards and rows, as in the player's settings menu ---- */
+main { padding: 0 12px; transition: opacity 0.3s var(--ease); }
+body.off main { opacity: 0.4; pointer-events: none; }
+.card {
+  margin-bottom: 10px;
+  padding: 6px;
+  border-radius: 20px;
+}
+.card[hidden] { display: none; }
+.card-title {
+  padding: 6px 10px 4px;
+  font-size: 11.5px;
   font-weight: 600;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
   color: var(--muted);
 }
-.group { border-radius: 18px; }
 .row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 46px;
+  padding: 7px 8px 7px 10px;
+  border-radius: 13px;
+  transition: background 0.15s;
+}
+.row:hover { background: var(--hover); }
+.icon { width: 20px; height: 20px; flex: none; fill: currentColor; }
+.text { flex: 1; min-width: 0; }
+.label { font-size: 13.5px; font-weight: 500; }
+.hint { color: var(--muted); font-size: 12px; margin-top: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.note { color: var(--muted); font-size: 12px; padding: 2px 10px 6px 42px; }
+
+/* Quality: one row that opens its options below, like the player's quality submenu */
+button.row {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+button.row:hover { background: var(--hover); }
+button.row:focus-visible { outline: 2px solid var(--fg); outline-offset: -2px; }
+button.row:disabled { opacity: 0.4; cursor: default; background: transparent; }
+.value { color: var(--muted); font-size: 12.5px; white-space: nowrap; }
+.chevron { width: 16px; height: 16px; flex: none; color: var(--muted); transition: transform 0.3s var(--ease); }
+.picker[aria-expanded="true"] .chevron { transform: rotate(90deg); }
+.options { padding: 0 0 4px; animation: open 0.3s var(--ease); }
+.options[hidden] { display: none; }
+@keyframes open { from { opacity: 0; transform: translateY(-4px); } }
+.opt {
   position: relative;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  min-height: 50px;
-  padding: 9px 14px;
-}
-.row[hidden] { display: none; }
-.row + .row::after {
-  content: "";
-  position: absolute;
-  left: 14px; right: 14px; top: 0;
-  height: 0.5px;
-  background: var(--sep);
-}
-.text { min-width: 0; }
-.label { font-size: 14px; font-weight: 500; }
-.hint { color: var(--muted); font-size: 12px; margin-top: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.note { color: var(--muted); font-size: 12px; margin: 7px 14px 0; }
-footer { color: var(--muted); font-size: 11px; text-align: center; padding: 16px 16px 16px; }
-
-body.off main { opacity: 0.4; pointer-events: none; }
-main { transition: opacity 0.3s var(--ease); }
-
-/* ---- Switch: glass capsule knob that swells while pressed ---- */
-.switch { position: relative; width: 48px; height: 28px; flex: none; }
-.switch input { opacity: 0; width: 0; height: 0; position: absolute; }
-.switch span {
-  position: absolute; inset: 0; border-radius: 14px;
-  background: var(--track);
-  box-shadow: var(--track-inset);
-  transition: background 0.35s var(--ease);
-  cursor: pointer;
-}
-.switch input:checked + span { background: var(--on); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.25), inset 0 0 0 0.5px rgb(0 0 0 / 0.08); }
-.switch span::after {
-  content: "";
-  position: absolute;
-  top: 3px; left: 3px;
-  width: 26px; height: 22px;
+  min-height: 34px;
+  padding: 0 10px 0 42px;
   border-radius: 11px;
-  background: var(--knob);
-  box-shadow: 0 2px 6px rgb(0 0 0 / 0.22), 0 0 0 0.5px rgb(0 0 0 / 0.06), inset 0 1px 0 #fff;
-  transition: transform 0.45s var(--spring), width 0.3s var(--spring), background 0.3s var(--ease);
-}
-.switch input:checked + span::after {
-  transform: translateX(16px);
-  background: var(--knob-on);
-  box-shadow: 0 2px 6px rgb(0 0 0 / 0.3), var(--knob-on-hi);
-}
-.switch:active span::after { width: 30px; transform: scale(1.06); }
-.switch:active input:checked + span::after { transform: translateX(12px) scale(1.06); }
-.switch input:focus-visible + span { outline: 2px solid var(--fg); outline-offset: 2px; }
-.switch input:disabled + span { opacity: 0.4; cursor: default; }
-
-/* ---- Pop-up menu, as a small glass capsule ---- */
-.select { position: relative; }
-.select::after {
-  content: "";
-  position: absolute;
-  right: 11px; top: 50%;
-  width: 8px; height: 12px;
-  margin-top: -6px;
-  background: var(--muted);
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 12'%3E%3Cpath d='M4 0 7.5 4h-7zM4 12 .5 8h7z'/%3E%3C/svg%3E") center / contain no-repeat;
-          mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 12'%3E%3Cpath d='M4 0 7.5 4h-7zM4 12 .5 8h7z'/%3E%3C/svg%3E") center / contain no-repeat;
-  pointer-events: none;
-}
-select {
-  appearance: none;
-  font: inherit;
   font-size: 13px;
-  font-weight: 500;
-  color: var(--fg);
-  background: var(--fill);
-  border: 0;
-  border-radius: 999px;
-  padding: 6px 30px 6px 13px;
-  box-shadow: inset 0 1px 0 var(--rim-top), inset 0 0 0 0.5px var(--rim-edge);
   cursor: pointer;
 }
-select:focus-visible { outline: 2px solid var(--fg); outline-offset: 1px; }
+.opt:hover, .opt:focus-visible { background: var(--hover); outline: none; }
+.opt .sub { margin-left: 8px; color: var(--muted); font-size: 12px; font-weight: 400; }
+.opt svg { position: absolute; left: 13px; width: 17px; height: 17px; display: none; }
+.opt[aria-selected="true"] { font-weight: 600; }
+.opt[aria-selected="true"] svg { display: block; }
+
+/* ---- Switch, as the player's autoplay switch: a check appears in the knob when on ---- */
+.switch { position: relative; width: 40px; height: 22px; flex: none; cursor: pointer; }
+.switch input { position: absolute; opacity: 0; width: 0; height: 0; }
+.switch::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 11px;
+  background: var(--track);
+  box-shadow: inset 0 0 0 0.5px rgb(0 0 0 / 0.06);
+  transition: background 0.3s var(--ease);
+}
+.switch:has(input:checked)::before { background: var(--on); }
+.knob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.3);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--glyph-on);
+  transition: transform 0.35s var(--ease), background 0.3s var(--ease), width 0.2s var(--ease);
+}
+.knob svg { width: 11px; height: 11px; opacity: 0; transform: scale(0.6); transition: opacity 0.2s, transform 0.3s var(--ease); }
+input:checked + .knob { transform: translateX(18px); background: var(--knob-on); }
+input:checked + .knob svg { opacity: 1; transform: none; }
+.switch:active .knob { width: 21px; }
+.switch:active input:checked + .knob { transform: translateX(15px); }
+.switch:has(input:focus-visible)::before { outline: 2px solid var(--fg); outline-offset: 2px; }
+
+footer { color: var(--muted); font-size: 11px; text-align: center; padding: 4px 16px 14px; }
