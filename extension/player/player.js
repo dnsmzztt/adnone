@@ -280,6 +280,19 @@
     bezel(null, `${next}x`);
   }
 
+  // One frame forward or back, as on YouTube. Playback pauses first. The frame rate comes from
+  // the quality label (1080p60 = 60 fps); YouTube's other formats are 30 fps or lower.
+  function stepFrame(dir) {
+    if (!st || st.live) return;
+    if (playing()) {
+      cmd('pause');
+      st.t = now();
+      st.state = S.PAUSED;
+    }
+    const fps = Number((/p(\d{2,3})/.exec(st.qLabel || '') || [])[1]) || 30;
+    seek(st.t + dir / fps);
+  }
+
   function toggleCaptions() {
     if (!st || !st.tracks.length) return;
     if (st.cc) {
@@ -548,6 +561,8 @@
       case 'End': if (d) seek(d - 0.1); break;
       case '>': stepRate(1); break;
       case '<': stepRate(-1); break;
+      case '.': stepFrame(1); break;
+      case ',': stepFrame(-1); break;
       case 'f': case 'F': pageAction('fullscreen'); break;
       case 't': case 'T': if (!page.fs) pageAction('theater'); break;
       case 'N': if (shift) pageAction('next'); else return false; break;

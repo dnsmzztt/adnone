@@ -184,7 +184,7 @@
   });
 
   // Keyboard shortcuts on the YouTube page go to our player instead of YouTube's (paused) one.
-  const FORWARD = new Set([' ', 'k', 'K', 'j', 'J', 'l', 'L', 'm', 'M', 'c', 'C', '<', '>', 'Home', 'End',
+  const FORWARD = new Set([' ', 'k', 'K', 'j', 'J', 'l', 'L', 'm', 'M', 'c', 'C', '<', '>', ',', '.', 'Home', 'End',
     'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9']);
   window.addEventListener('keydown', (e) => {
     if (!frame || !root.hasAttribute('data-an-yt') || e.ctrlKey || e.metaKey || e.altKey) return;

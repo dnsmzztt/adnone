@@ -82,7 +82,7 @@ iframe {
 .bottom {
   position: absolute;
   left: var(--gap); right: var(--gap); bottom: var(--gap);
-  padding: 4px 6px 2px;
+  padding: 14px 6px 2px;
   border-radius: var(--radius);
   cursor: default;
 }
@@ -91,7 +91,7 @@ iframe {
 .progress {
   position: relative;
   height: 18px;
-  margin: 0 12px -4px;
+  margin: 0 14px 2px;
   cursor: pointer;
   touch-action: none;
 }
@@ -132,7 +132,7 @@ iframe {
 .progress:hover .scrubber, .progress.drag .scrubber { transform: scale(1); }
 .tip {
   position: absolute;
-  bottom: 26px;
+  bottom: 34px;
   left: 0;
   transform: translateX(-50%);
   padding: 5px 10px;
@@ -330,7 +330,7 @@ iframe {
 .menu {
   position: absolute;
   right: var(--gap);
-  bottom: calc(var(--gap) + var(--bar-h) + 28px);
+  bottom: calc(var(--gap) + var(--bar-h) + 44px);
   min-width: 260px;
   max-height: calc(100% - var(--bar-h) - var(--gap) * 2 - 44px);
   overflow-y: auto;

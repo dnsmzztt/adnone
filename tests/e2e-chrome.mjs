@@ -168,6 +168,19 @@ if (!only || only === 'yt') {
   await sleep(1500);
   const half = await embedFrame().evaluate(() => { const p = document.getElementById('movie_player'); return p.getCurrentTime() / p.getDuration(); });
   check(Math.abs(half - 0.5) < 0.03, 'YouTube: keyboard shortcut from the page seeks our player', half.toFixed(3));
+  // Frame by frame with . and , (paused): three frames forward, one back.
+  const frameT = () => embedFrame().evaluate(() => document.getElementById('movie_player').getCurrentTime());
+  const f0 = await frameT();
+  for (let i = 0; i < 3; i++) { await page.keyboard.press('.'); await sleep(350); }
+  await sleep(500);
+  const f3 = await frameT();
+  await page.keyboard.press(',');
+  await sleep(800);
+  const f2 = await frameT();
+  const fwd = f3 - f0;
+  const back = f3 - f2;
+  check(fwd > 0.03 && fwd < 0.16 && back > 0.01 && back < 0.06 && (await embedPlayer()).state === 2,
+    'YouTube: . and , step one frame at a time', JSON.stringify({ forward3: +fwd.toFixed(3), back1: +back.toFixed(3) }));
   await playerFrame().evaluate(() => document.querySelector('.play').click());
   const menu = await playerFrame().evaluate(async () => {
     document.querySelector('.settings').click();
