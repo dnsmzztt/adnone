@@ -42,7 +42,8 @@
     if (yt.contentWindow) yt.contentWindow.postMessage({ an: 1, type: 'cmd', fn, args }, YT_ORIGIN);
   };
   const qualityOf = (s) => (s.ytForceQuality ? s.ytQuality : 'auto');
-  const icon = (use, name) => use.setAttribute('href', `#i-${name}`);
+  const icon = (use, name) => { if (use.getAttribute('href') !== `#i-${name}`) use.setAttribute('href', `#i-${name}`); };
+  const useOf = (btn) => btn.querySelector(':scope > svg > use');
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
   function fmt(sec) {
@@ -113,36 +114,42 @@
     ui.classList.toggle('passthrough', !!st.error);
     el.title.textContent = st.title;
 
-    // play / pause / replay
+    // play / pause / replay, prev / next
     const ended = st.state === S.ENDED;
-    icon(el.play.firstElementChild.firstElementChild, ended ? 'replay' : playing() ? 'pause' : 'play');
-    el.play.title = ended ? 'Riguarda' : playing() ? 'Pausa (k)' : 'Riproduci (k)';
+    const isPlaying = playing();
+    icon(useOf(el.play), ended ? 'replay' : isPlaying ? 'pause' : 'play');
+    setTip(el.play, ended ? 'Riguarda' : isPlaying ? 'Pausa' : 'Riproduci', ['K']);
     el.next.hidden = !page.hasNext;
     el.prev.hidden = !page.hasPrev;
+    setTip(el.next, 'Successivo', ['⇧', 'N']);
+    setTip(el.prev, 'Precedente', ['⇧', 'P']);
 
     // volume
     const vol = st.muted ? 0 : st.vol;
     const shownVol = dragging === 'volume' ? dragFrac * 100 : vol;
-    icon(el.mute.firstElementChild.firstElementChild, shownVol === 0 ? 'vol-off' : shownVol < 50 ? 'vol-low' : 'vol-high');
-    el.mute.title = shownVol === 0 ? 'Riattiva audio (m)' : 'Disattiva audio (m)';
+    icon(useOf(el.mute), shownVol === 0 ? 'vol-off' : shownVol < 50 ? 'vol-low' : 'vol-high');
+    setTip(el.mute, shownVol === 0 ? 'Riattiva audio' : 'Disattiva audio', ['M']);
     el.volFill.style.width = `${shownVol}%`;
     el.volKnob.style.left = `${shownVol}%`;
 
-    // captions, quality badge, autoplay, theater, fullscreen
+    // captions (the icon fills in when they are on), quality badge, autoplay, theater, fullscreen
     el.cc.hidden = !st.tracks.length;
-    el.cc.classList.toggle('on', !!st.cc);
     el.cc.setAttribute('aria-pressed', String(!!st.cc));
+    icon(useOf(el.cc), st.cc ? 'cc-on' : 'cc');
+    setTip(el.cc, st.cc ? 'Disattiva sottotitoli' : 'Attiva sottotitoli', ['C']);
     const hd = /^(hd|highres)/.test(st.q || '');
     el.badge.hidden = !hd;
     el.badge.textContent = /2160|2880|highres/.test(st.q) ? '4K' : 'HD';
+    setTip(el.settings, 'Impostazioni');
     el.autonav.hidden = !page.hasAutoplay;
     el.autonav.setAttribute('aria-checked', String(page.autoplay));
-    el.autonav.title = `Riproduzione automatica ${page.autoplay ? 'attiva' : 'disattivata'}`;
+    icon(el.autonav.querySelector('use'), page.autoplay ? 'play' : 'pause');
+    setTip(el.autonav, page.autoplay ? 'Riproduzione automatica attiva' : 'Riproduzione automatica disattivata');
     el.theater.hidden = page.fs;
-    icon(el.theater.firstElementChild.firstElementChild, page.theater ? 'default' : 'theater');
-    el.theater.title = page.theater ? 'Visualizzazione predefinita (t)' : 'Modalità cinema (t)';
-    icon(el.fullscreen.firstElementChild.firstElementChild, page.fs ? 'fs-exit' : 'fs');
-    el.fullscreen.title = page.fs ? 'Esci da schermo intero (f)' : 'Schermo intero (f)';
+    icon(useOf(el.theater), page.theater ? 'default' : 'theater');
+    setTip(el.theater, page.theater ? 'Visualizzazione predefinita' : 'Modalità cinema', ['T']);
+    icon(useOf(el.fullscreen), page.fs ? 'fs-exit' : 'fs');
+    setTip(el.fullscreen, page.fs ? 'Esci da schermo intero' : 'Schermo intero', ['F']);
     ui.classList.toggle('fs', page.fs);
     ui.classList.toggle('big', page.fs);
 
@@ -171,6 +178,53 @@
     if (st && !native && playing() && !ui.classList.contains('idle')) renderProgress();
     requestAnimationFrame(frame);
   })();
+
+  // ---- Tooltips: on hover, straight away, with the keyboard shortcut (as on YouTube) ----
+  const tooltip = $('.tooltip');
+  const ttLabel = $('.tt-label');
+  const ttKeys = $('.tt-keys');
+  let tipFor = null;
+
+  function setTip(btn, label, keys = []) {
+    if (btn.dataset.tip === label && btn.dataset.keys === keys.join(' ')) return;
+    btn.dataset.tip = label;
+    btn.dataset.keys = keys.join(' ');
+    btn.setAttribute('aria-label', label);
+    if (keys.length) btn.setAttribute('aria-keyshortcuts', keys.join('+').replace('⇧', 'Shift'));
+    if (tipFor === btn) showTooltip(btn);
+  }
+
+  function showTooltip(btn) {
+    if (!btn.dataset.tip || btn.hidden || (btn === el.settings && menuPage)) { hideTooltip(); return; }
+    tipFor = btn;
+    ttLabel.textContent = btn.dataset.tip;
+    if (ttKeys.dataset.k !== btn.dataset.keys) {
+      ttKeys.dataset.k = btn.dataset.keys;
+      ttKeys.replaceChildren(...(btn.dataset.keys ? btn.dataset.keys.split(' ') : []).map((k) => {
+        const kbd = document.createElement('kbd');
+        kbd.textContent = k;
+        return kbd;
+      }));
+    }
+    const u = ui.getBoundingClientRect();
+    const b = btn.getBoundingClientRect();
+    const panel = el.bottom.getBoundingClientRect();
+    const w = tooltip.offsetWidth;
+    const x = clamp(b.left + b.width / 2 - u.left, w / 2 + 8, u.width - w / 2 - 8);
+    tooltip.style.left = `${x - w / 2}px`;
+    tooltip.style.bottom = `${u.bottom - panel.top + 10}px`;
+    tooltip.classList.add('show');
+  }
+  function hideTooltip() {
+    tipFor = null;
+    tooltip.classList.remove('show');
+  }
+  for (const btn of document.querySelectorAll('.controls .btn')) {
+    btn.addEventListener('pointerenter', () => showTooltip(btn));
+    btn.addEventListener('pointerleave', hideTooltip);
+    btn.addEventListener('focus', () => { if (btn.matches(':focus-visible')) showTooltip(btn); });
+    btn.addEventListener('blur', hideTooltip);
+  }
 
   // ---- Showing / hiding the controls ----
   function controlsVisible() { return !ui.classList.contains('idle'); }
@@ -526,6 +580,7 @@
   function openMenu(name) {
     menuPage = name;
     menuKey = '';
+    if (tipFor === el.settings) hideTooltip();
     el.menu.hidden = false;
     renderMenu();
     const first = el.menu.querySelector('.item.sel, .head, .item');
