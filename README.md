@@ -60,8 +60,10 @@ tests/ios-crash-check.sh <udid-simulatore>
   quella del browser (scegliendo una traccia qualsiasi), anche alla ripresa dopo una pausa. Il bridge
   mantiene invece l'ultima scelta fatta nel nostro player (`ytCaptions`, spenti all'inizio).
 - **Icone**: `assets/icon.svg` → `npm run icons` genera le PNG dell'estensione e dell'app Safari.
-  A 16 e 32 px (barra degli strumenti) si usa `assets/icon-toolbar.svg`: simbolo più grande e bordo
-  chiaro, perché la piastrella nera sparirebbe sulle barre scure.
+  A 16 e 32 px (barra degli strumenti) il simbolo è più spesso e l'icona segue il tema del browser:
+  piastrella nera sulle barre chiare (`assets/icon-toolbar.svg`), bianca sulle barre scure
+  (`assets/icon-toolbar-white.svg`), dove quella nera sparirebbe. Su Chrome il tema lo riferisce
+  `content/theme.js` (solo sì/no, solo quando cambia); su Firefox basta `action.theme_icons`.
 - **Test su Firefox**: `npx @puppeteer/browsers install firefox@stable` (una volta), poi
   `npm run test:firefox`. AdNone viene installata come estensione temporanea; Firefox non lascia
   ispezionare le pagine `moz-extension://`, quindi il test verifica l'effetto sul video.

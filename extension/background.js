@@ -38,5 +38,26 @@ async function applySettings() {
 
 api.runtime.onInstalled.addListener(applySettings);
 if (api.runtime.onStartup) api.runtime.onStartup.addListener(applySettings);
-api.storage.onChanged.addListener((_changes, area) => { if (area === 'local') applySettings(); });
+api.storage.onChanged.addListener((changes, area) => {
+  if (area === 'local' && Object.keys(changes).some((k) => k !== 'toolbarDark')) applySettings();
+});
 applySettings();
+
+// Toolbar icon: black tile on light browser themes, white tile on dark ones (where a black tile
+// disappears). content/theme.js and the popup report the theme. Firefox does this by itself with
+// action.theme_icons in the manifest.
+const TOOLBAR_ICONS = {
+  light: { 16: 'icons/icon-16.png', 32: 'icons/icon-32.png' },
+  dark: { 16: 'icons/toolbar-white-16.png', 32: 'icons/toolbar-white-32.png' },
+};
+function setToolbarIcon(dark) {
+  Promise.resolve(api.action.setIcon({ path: dark ? TOOLBAR_ICONS.dark : TOOLBAR_ICONS.light })).catch(() => {});
+}
+if (!(api.runtime.getManifest().action || {}).theme_icons) {
+  api.runtime.onMessage.addListener((msg, sender) => {
+    if (sender.id !== api.runtime.id || !msg || msg.an !== 'theme' || typeof msg.dark !== 'boolean') return;
+    api.storage.local.set({ toolbarDark: msg.dark });
+    setToolbarIcon(msg.dark);
+  });
+  api.storage.local.get('toolbarDark').then(({ toolbarDark }) => { if (toolbarDark) setToolbarIcon(true); });
+}

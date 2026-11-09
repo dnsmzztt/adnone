@@ -62,6 +62,28 @@ if (!only || only === 'ads') {
   await page.close();
 }
 
+// 2b. Toolbar icon follows the browser's theme (content/theme.js → background.js)
+if (!only || only === 'ads') {
+  const page = await browser.newPage();
+  const toolbarDark = () => sw.evaluate(async () => (await chrome.storage.local.get('toolbarDark')).toolbarDark);
+  await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'dark' }]);
+  await page.goto('http://localhost:8766/', { waitUntil: 'load' });
+  await sleep(1200);
+  const dark = await toolbarDark();
+  await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'light' }]);
+  await sleep(1200);
+  const light = await toolbarDark();
+  const iconsOk = await sw.evaluate(async () => {
+    try {
+      await chrome.action.setIcon({ path: { 16: 'icons/toolbar-white-16.png', 32: 'icons/toolbar-white-32.png' } });
+      await chrome.action.setIcon({ path: { 16: 'icons/icon-16.png', 32: 'icons/icon-32.png' } });
+      return true;
+    } catch (e) { return e.message; }
+  });
+  check(dark === true && light === false && iconsOk === true, 'toolbar icon follows the dark/light theme', JSON.stringify({ dark, light, iconsOk }));
+  await page.close();
+}
+
 // 3. A real Italian news site
 if (!only || only === 'site') {
   const page = await browser.newPage();

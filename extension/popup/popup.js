@@ -2,6 +2,8 @@
   const { api, getSettings } = globalThis.AdNone;
   const $ = (id) => document.getElementById(id);
   let settings = await getSettings();
+  // The popup knows the browser's theme too: keep the toolbar icon in step (see background.js).
+  api.runtime.sendMessage({ an: 'theme', dark: matchMedia('(prefers-color-scheme: dark)').matches }).catch(() => {});
 
   for (const key of ['enabled', 'ytPlayer', 'ytForceQuality', 'hideShorts', 'privacy']) {
     $(key).checked = settings[key];
