@@ -1,10 +1,9 @@
 {
-  "name": "adzero",
+  "name": "adnone",
   "version": "0.1.0",
-  "description": "",
-  "main": "index.js",
+  "description": "AdNone: adblocker cross-browser con player YouTube senza pubblicità",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "test": "npm run build && node tests/e2e-chrome.mjs",
     "filters": "node scripts/build-filters.mjs --download",
     "build": "node scripts/build.mjs",
     "icons": "node scripts/render-icons.mjs"
@@ -13,7 +12,7 @@
   "author": "",
   "license": "ISC",
   "type": "module",
-  "private": "true",
+  "private": true,
   "devDependencies": {
     "puppeteer": "^24.43.1"
   }
