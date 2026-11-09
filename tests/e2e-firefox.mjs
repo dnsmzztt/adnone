@@ -142,6 +142,17 @@ if (!only || only === 'yt') {
   await press('5', 1300);
   const s5 = await state();
   check(Math.abs(s5.t / s5.d - 0.5) < 0.03, 'YouTube: 5 jumps to 50%', (s5.t / s5.d).toFixed(3));
+  // Captions are off: the embed turns them back on by itself after a seek; they must never show.
+  const captionsShown = () => embed().evaluate(() => {
+    const c = document.querySelector('.ytp-caption-window-container');
+    return !!c && getComputedStyle(c).display !== 'none' && !!document.querySelector('.ytp-caption-segment');
+  });
+  let ccFlashes = 0;
+  for (const key of ['l', 'l']) {
+    await page.keyboard.press(key);
+    for (let i = 0; i < 12; i++) { if (await captionsShown()) ccFlashes++; await sleep(100); }
+  }
+  check(ccFlashes === 0, 'YouTube: captions stay off after seeking', `${ccFlashes} samples with captions`);
   const f0 = (await state()).t;
   for (let i = 0; i < 3; i++) await press('.', 350);
   await sleep(500);

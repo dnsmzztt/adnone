@@ -42,6 +42,11 @@ html.an-embed .ytp-caption-window-container {
 html.an-embed.an-ctl .ytp-caption-window-container {
   transform: translateY(-52px);
 }
+/* Captions turned off in our player: the embed turns them back on by itself (at the start, when
+   playback resumes, after every seek); hide them so they never flash, while the module is unloaded. */
+html.an-embed.an-cc-off .ytp-caption-window-container {
+  display: none !important;
+}
 `;
   const sheet = new CSSStyleSheet();
   sheet.replaceSync(CSS);
@@ -64,6 +69,8 @@ html.an-embed.an-ctl .ytp-caption-window-container {
   // it only through our controls, which update it here.
   let ccPref = params.get('an_cc') || 'off';
   let ccLast = 0;
+  const markCaptionsOff = () => root.classList.toggle('an-cc-off', ccPref === 'off');
+  markCaptionsOff();
 
   const player = () => {
     const p = document.getElementById('movie_player');
@@ -244,6 +251,7 @@ html.an-embed.an-ctl .ytp-caption-window-container {
       if (track && (typeof track.lang !== 'string' || typeof track.kind !== 'string')) return;
       ccPref = track ? `${track.lang}|${track.kind}` : 'off'; // the viewer's choice from now on
       ccLast = Date.now();
+      markCaptionsOff();
       setCaption(p, track || null);
     },
     controls: (_p, visible) => root.classList.toggle('an-ctl', !!visible),
@@ -258,6 +266,12 @@ html.an-embed.an-ctl .ytp-caption-window-container {
     COMMANDS[d.fn](p, ...(Array.isArray(d.args) ? d.args : []));
     report();
   });
+
+  // After a seek the embed turns captions back on: put the viewer's choice back straight away.
+  document.addEventListener('seeked', () => {
+    const p = player();
+    if (p) { ccLast = 0; applyCaptionPref(p); }
+  }, true);
 
   setInterval(report, 250);
 })();

@@ -206,6 +206,17 @@ if (!only || only === 'yt') {
   await sleep(1500);
   const half = await embedFrame().evaluate(() => { const p = document.getElementById('movie_player'); return p.getCurrentTime() / p.getDuration(); });
   check(Math.abs(half - 0.5) < 0.03, 'YouTube: keyboard shortcut from the page seeks our player', half.toFixed(3));
+  // Captions are off: the embed turns them back on by itself after a seek; they must never show.
+  const captionsShown = () => embedFrame().evaluate(() => {
+    const c = document.querySelector('.ytp-caption-window-container');
+    return !!c && getComputedStyle(c).display !== 'none' && !!document.querySelector('.ytp-caption-segment');
+  });
+  let ccFlashes = 0;
+  for (const key of ['l', 'l']) {
+    await page.keyboard.press(key);
+    for (let i = 0; i < 12; i++) { if (await captionsShown()) ccFlashes++; await sleep(100); }
+  }
+  check(ccFlashes === 0, 'YouTube: captions stay off after seeking', `${ccFlashes} samples with captions`);
   // Frame by frame with . and , (paused): three frames forward, one back.
   const frameT = () => embedFrame().evaluate(() => document.getElementById('movie_player').getCurrentTime());
   const f0 = await frameT();
