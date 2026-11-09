@@ -1,0 +1,15 @@
+{
+  "builtAt": "2026-11-09T10:26:21.637Z",
+  "ruleCounts": {
+    "ads": 4801,
+    "privacy": 9194
+  },
+  "genericSelectors": 14076,
+  "domains": 11110,
+  "stats": {
+    "network": 105718,
+    "skipped": 3100,
+    "cosmetic": 27222,
+    "cosmeticSkipped": 638
+  }
+}

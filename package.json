@@ -1,0 +1,20 @@
+{
+  "name": "adzero",
+  "version": "0.1.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "filters": "node scripts/build-filters.mjs --download",
+    "build": "node scripts/build.mjs",
+    "icons": "node scripts/render-icons.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "private": "true",
+  "devDependencies": {
+    "puppeteer": "^24.43.1"
+  }
+}

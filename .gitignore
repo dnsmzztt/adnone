@@ -1,0 +1,6 @@
+node_modules/
+dist/
+filters-src/
+.DS_Store
+safari/build/
+tests/out-*.png

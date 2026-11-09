@@ -1,0 +1,57 @@
+# AdNone
+
+Adblocker per Chrome, Firefox e Safari, con un modulo YouTube che riproduce i video in un
+player senza pubblicità.
+
+**Priorità attuale:** computer (Chrome → Firefox → Safari Mac). Il modulo YouTube è solo per il
+sito desktop (`www.youtube.com`); su telefono (`m.youtube.com`) è disattivato. Il progetto
+iPhone resta nel repository per il futuro (solo adblocker).
+
+## Aggiornare dopo una modifica
+
+Dopo `npm run build`, in `chrome://extensions` premi l'icona ↻ sulla scheda di AdNone e ricarica
+le pagine aperte.
+
+## Provarlo su Chrome (Mac/PC)
+
+1. `npm run build` (crea `dist/chrome`, `dist/firefox`, `dist/safari`).
+2. Apri `chrome://extensions`, attiva **Modalità sviluppatore** in alto a destra.
+3. **Carica estensione non pacchettizzata** → scegli la cartella `dist/chrome`.
+4. Disattiva GoodTube e uBlock mentre provi AdNone, così vedi cosa fa davvero.
+
+## Struttura
+
+| Percorso | Cosa contiene |
+| --- | --- |
+| `extension/` | Codice comune a tutti i browser |
+| `extension/youtube/` | Modulo YouTube (copre il player di YouTube con il nostro) |
+| `extension/player/` | Pagina che ospita il player incorporato di YouTube |
+| `extension/content/cosmetic.js` | Nasconde gli spazi pubblicitari |
+| `scripts/build-filters.mjs` | Converte EasyList & co. in regole del browser (`npm run filters`) |
+| `scripts/build.mjs` | Crea le versioni per Chrome, Firefox e Safari |
+| `safari/AdNone/` | Progetto Xcode (app iPhone/Mac che contiene l'estensione Safari) |
+| `tests/` | Test automatici (Chrome) e controllo crash su simulatore iOS |
+
+## Comandi
+
+```bash
+npm run filters   # scarica e converte le liste di filtri aggiornate
+npm run build     # crea dist/<browser>
+PUPPETEER_EXECUTABLE_PATH="<Chrome for Testing>" node tests/e2e-chrome.mjs
+tests/ios-crash-check.sh <udid-simulatore>
+```
+
+## Note tecniche
+
+- **YouTube su Chrome/Firefox**: il player incorporato viene caricato da una pagina dell'estensione;
+  una regola `declarativeNetRequest` gli assegna un referrer (senza, YouTube dà l'errore 153).
+- **YouTube su Safari**: Safari non applica quella regola, quindi il player deve essere ospitato
+  da una pagina web vera (da pubblicare sul dominio del prodotto). Da completare.
+- **Limiti di Safari**: Safari converte le regole in un content blocker e va in crash oltre un certo
+  numero di domini (≈90k). La versione Safari usa al massimo 20k domini pubblicitari e 10k tracker
+  e scarta i pattern con `*` nel mezzo (vedi `makeSafariSafe` in `scripts/build.mjs`).
+
+## Licenze dei filtri
+
+EasyList, EasyList Italy ed EasyPrivacy sono pubblicate dagli autori di EasyList sotto
+GPLv3 / CC BY-SA 3.0 (https://easylist.to/pages/licence.html). Vanno citate nell'app.

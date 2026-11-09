@@ -1,0 +1,41 @@
+(async () => {
+  const { api, getSettings } = globalThis.AdNone;
+  const $ = (id) => document.getElementById(id);
+  let settings = await getSettings();
+
+  for (const key of ['enabled', 'ytPlayer', 'hideShorts', 'privacy']) {
+    $(key).checked = settings[key];
+    $(key).addEventListener('change', async () => {
+      settings[key] = $(key).checked;
+      await api.storage.local.set({ [key]: settings[key] });
+      render();
+    });
+  }
+
+  let tab = null;
+  let host = null;
+  try {
+    [tab] = await api.tabs.query({ active: true, currentWindow: true });
+    const url = new URL(tab.url);
+    if (url.protocol === 'http:' || url.protocol === 'https:') host = url.hostname.replace(/^www\./, '');
+  } catch { /* no access to the tab URL */ }
+
+  if (host) {
+    $('site').hidden = false;
+    $('host').textContent = host;
+    $('siteOn').addEventListener('change', async () => {
+      const list = new Set(settings.allowlist);
+      if ($('siteOn').checked) list.delete(host); else list.add(host);
+      settings.allowlist = [...list];
+      await api.storage.local.set({ allowlist: settings.allowlist });
+      $('reloadHint').hidden = false;
+      if (tab && tab.id !== undefined) api.tabs.reload(tab.id);
+    });
+  }
+
+  function render() {
+    document.body.classList.toggle('off', !settings.enabled);
+    if (host) $('siteOn').checked = !settings.allowlist.includes(host);
+  }
+  render();
+})();

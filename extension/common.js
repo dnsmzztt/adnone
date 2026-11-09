@@ -1,0 +1,34 @@
+// Shared by the background script, content scripts, popup and player page.
+(() => {
+  if (globalThis.AdNone) return;
+  const api = globalThis.browser || globalThis.chrome;
+
+  const DEFAULTS = {
+    enabled: true,      // master switch
+    privacy: true,      // block trackers (EasyPrivacy)
+    ytPlayer: true,     // YouTube: play videos in the ad-free embedded player
+    hideShorts: false,  // YouTube: hide Shorts shelves and links
+    allowlist: [],      // sites where blocking is off
+  };
+
+  async function getSettings() {
+    const stored = await api.storage.local.get(Object.keys(DEFAULTS));
+    return { ...DEFAULTS, ...stored };
+  }
+
+  function hostMatches(host, list) {
+    return list.some((d) => host === d || host.endsWith('.' + d));
+  }
+
+  globalThis.AdNone = {
+    NAME: 'AdNone',
+    api,
+    DEFAULTS,
+    getSettings,
+    hostMatches,
+    // The YouTube embed refuses to play without a referrer (error 153). Requests for embeds made by
+    // our player page carry EMBED_MARK and get this referrer from a declarativeNetRequest rule.
+    EMBED_REFERRER: 'https://adnone.app/',
+    EMBED_MARK: 'an_embed',
+  };
+})();

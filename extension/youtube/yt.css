@@ -1,0 +1,56 @@
+/* Our player sits on top of YouTube's own player. */
+#adnone-player {
+  position: absolute;
+  inset: 0;
+  z-index: 9999;
+  background: #000;
+}
+#adnone-player iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+html[data-an-yt] #movie_player > :not(#adnone-player) {
+  visibility: hidden !important;
+}
+
+/* Ads around the player and in the feeds (desktop and m.youtube.com). */
+html:not([data-an-off]) :is(
+  #masthead-ad,
+  #player-ads,
+  ytd-ad-slot-renderer,
+  ytd-in-feed-ad-layout-renderer,
+  ytd-banner-promo-renderer,
+  ytd-statement-banner-renderer,
+  ytd-promoted-sparkles-web-renderer,
+  ytd-promoted-video-renderer,
+  ytd-player-legacy-desktop-watch-ads-renderer,
+  ytd-engagement-panel-section-list-renderer[target-id="engagement-panel-ads"],
+  ytd-rich-item-renderer:has(ytd-ad-slot-renderer),
+  ytm-promoted-sparkles-web-renderer,
+  ytm-companion-ad-renderer,
+  ytm-rich-item-renderer:has(ad-slot-renderer),
+  ad-slot-renderer
+) {
+  display: none !important;
+}
+
+/* Optional: hide Shorts. */
+html[data-an-noshorts] :is(
+  ytd-reel-shelf-renderer,
+  ytd-rich-shelf-renderer[is-shorts],
+  ytd-rich-section-renderer:has(ytd-rich-shelf-renderer[is-shorts]),
+  ytd-guide-entry-renderer:has(a[title="Shorts"]),
+  ytd-mini-guide-entry-renderer[aria-label="Shorts"],
+  ytd-video-renderer:has(a[href^="/shorts/"]),
+  ytd-grid-video-renderer:has(a[href^="/shorts/"]),
+  ytm-reel-shelf-renderer,
+  ytm-shorts-lockup-view-model,
+  ytm-shorts-lockup-view-model-v2,
+  ytm-pivot-bar-item-renderer:has(.pivot-shorts),
+  grid-shelf-view-model:has(ytm-shorts-lockup-view-model-v2),
+  ytm-video-with-context-renderer:has(a[href^="/shorts/"])
+) {
+  display: none !important;
+}

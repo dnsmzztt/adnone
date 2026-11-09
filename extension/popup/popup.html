@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header>
+    <img src="../icons/icon-48.png" alt="" width="28" height="28">
+    <h1>AdNone</h1>
+    <label class="switch" title="Protezione attiva">
+      <input type="checkbox" id="enabled"><span></span>
+    </label>
+  </header>
+
+  <section id="site" hidden>
+    <div class="row">
+      <div>
+        <div class="label">Blocca su questo sito</div>
+        <div class="hint" id="host"></div>
+      </div>
+      <label class="switch"><input type="checkbox" id="siteOn"><span></span></label>
+    </div>
+    <div class="hint reload" id="reloadHint" hidden>Ricarica la pagina per applicare.</div>
+  </section>
+
+  <section>
+    <div class="row">
+      <div>
+        <div class="label">YouTube senza pubblicità</div>
+        <div class="hint">Riproduce i video in un player senza annunci</div>
+      </div>
+      <label class="switch"><input type="checkbox" id="ytPlayer"><span></span></label>
+    </div>
+    <div class="row">
+      <div class="label">Nascondi gli Shorts</div>
+      <label class="switch"><input type="checkbox" id="hideShorts"><span></span></label>
+    </div>
+    <div class="row">
+      <div>
+        <div class="label">Blocca i tracker</div>
+        <div class="hint">Protegge la privacy (EasyPrivacy)</div>
+      </div>
+      <label class="switch"><input type="checkbox" id="privacy"><span></span></label>
+    </div>
+  </section>
+
+  <footer>Filtri: EasyList, EasyList Italy, EasyPrivacy</footer>
+  <script src="../common.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>
