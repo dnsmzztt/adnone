@@ -1,5 +1,5 @@
 // Tells the extension what the toolbar icon needs to know about this tab, and nothing else:
-// - whether AdNone is off on this site (the icon then loses its arrow on this tab);
+// - whether AdNone is off on this site (the Ø then loses its bar on this tab);
 // - whether the browser uses a dark theme, so the icon is drawn light instead of dark. Chrome's
 //   background (a service worker) cannot ask this itself. Sent only when it changes.
 (() => {

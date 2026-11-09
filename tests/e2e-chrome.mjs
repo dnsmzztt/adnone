@@ -63,7 +63,7 @@ if (!only || only === 'ads') {
   await page.close();
 }
 
-// 2b. Toolbar icon: the target has its arrow while AdNone is on and loses it when AdNone is off
+// 2b. Toolbar icon: the Ø has its bar while AdNone is on and loses it when AdNone is off
 //     (everywhere or on this site); light on dark browser themes. content/state.js reports the theme and the sites that are off.
 if (!only || only === 'ads') {
   const page = await browser.newPage();
@@ -96,7 +96,7 @@ if (!only || only === 'ads') {
   await page.reload({ waitUntil: 'load' });
   await sleep(800);
   const offAfter = await sw.evaluate(() => offTabs.size);
-  check(offHere === 1 && offAfter === 0, 'icon loses its arrow on a site where AdNone is off, and gets it back', JSON.stringify({ offHere, offAfter }));
+  check(offHere === 1 && offAfter === 0, 'icon loses its bar on a site where AdNone is off, and gets it back', JSON.stringify({ offHere, offAfter }));
   await page.close();
 }
 

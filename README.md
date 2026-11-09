@@ -59,14 +59,14 @@ tests/ios-crash-check.sh <udid-simulatore>
 - **Sottotitoli**: il player incorporato li accende da solo quando la lingua del video è diversa da
   quella del browser (scegliendo una traccia qualsiasi), anche alla ripresa dopo una pausa. Il bridge
   mantiene invece l'ultima scelta fatta nel nostro player (`ytCaptions`, spenti all'inizio).
-- **Logo e icone**: l'icona di AdNone è un bersaglio. Quando la protezione è attiva c'è una freccia
-  piantata al centro; quando è spenta (ovunque o sul sito della scheda) la freccia sparisce. Gradiente
-  grigio sui temi chiari, da bianco a grigio chiarissimo sugli scuri (`assets/mark-on.svg`,
-  `assets/mark-off.svg`). Firefox e Safari leggono il tema dalla pagina di background; il service
-  worker di Chrome lo riceve da `content/state.js` e dal popup, che segnalano anche i siti esclusi.
-  Dai 48 px in su (pagina estensioni, store, app Safari) si usa `assets/icon.svg`. Nel popup la
-  freccia vola via quando si spegne e torna al centro quando si riaccende. `npm run icons` rigenera
-  tutte le PNG.
+- **Logo e icone**: l'icona di AdNone è una O sbarrata (Ø) piena, con la barra più sottile
+  dell'anello e corta, così il segno riempie l'icona. Quando la protezione è attiva c'è la barra;
+  quando è spenta (ovunque o sul sito della scheda) resta la O. Gradiente grigio sui temi chiari, da
+  bianco a grigio chiaro sugli scuri (`assets/mark-on.svg`, `assets/mark-off.svg`). Firefox e Safari
+  leggono il tema dalla pagina di background; il service worker di Chrome lo riceve da
+  `content/state.js` e dal popup, che segnalano anche i siti esclusi. Dai 48 px in su (pagina
+  estensioni, store, app Safari) si usa `assets/icon.svg`. Nel popup la barra si ritira verso il
+  centro quando si spegne e ricresce quando si riaccende. `npm run icons` rigenera tutte le PNG.
 - **Test su Firefox**: `npx @puppeteer/browsers install firefox@stable` (una volta), poi
   `npm run test:firefox`. AdNone viene installata come estensione temporanea; Firefox non lascia
   ispezionare le pagine `moz-extension://`, quindi il test verifica l'effetto sul video.

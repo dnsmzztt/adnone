@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="17.5 9.32 73.18 73.18">
-  <!-- AdNone icon, AdNone off (everywhere or on this site): the target, no arrow. -->
-  <defs><linearGradient id="ink" gradientUnits="userSpaceOnUse" x1="17.5" y1="9.32" x2="90.68" y2="82.5"><stop offset="0" style="stop-color:var(--ink-1, #7a7a80)"/><stop offset="1" style="stop-color:var(--ink-2, #18181a)"/></linearGradient></defs>
-  <circle cx="50" cy="50" r="25.0" fill="none" stroke="url(#ink)" stroke-width="10.0"/><circle cx="50" cy="50" r="11.4" fill="url(#ink)"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="14.5 14.5 71 71">
+  <!-- AdNone icon, AdNone off (everywhere or on this site): the O without its bar. -->
+  <defs><linearGradient id="ink" gradientUnits="userSpaceOnUse" x1="14.5" y1="14.5" x2="85.5" y2="85.5"><stop offset="0" style="stop-color:var(--ink-1, #7a7a80)"/><stop offset="1" style="stop-color:var(--ink-2, #18181a)"/></linearGradient></defs>
+  <circle cx="50" cy="50" r="28.5" fill="none" stroke="url(#ink)" stroke-width="11"/>
 </svg>

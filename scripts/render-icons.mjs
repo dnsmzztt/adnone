@@ -1,7 +1,7 @@
-// Renders the AdNone icon (a target, with an arrow in the bullseye while AdNone is on) to the PNG
-// icons of the extension and of the Safari app.
+// Renders the AdNone icon (a full slashed O, Ø; the bar is gone while AdNone is off) to the PNG icons
+// of the extension and of the Safari app.
 // Usage: npm run icons
-//  - Toolbar (16/32 px): with the arrow when AdNone is on, without it when it is off; a grey gradient for
+//  - Toolbar (16/32 px): Ø when AdNone is on, O (no bar) when it is off; a grey gradient for
 //    light toolbars ("black" files) and white to palest grey for dark ones ("white" files):
 //    background.js picks one of the four.
 //  - 48 px and up, store, Safari app: assets/icon.svg (grey gradient).

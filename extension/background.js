@@ -46,8 +46,8 @@ api.storage.onChanged.addListener((changes, area) => {
 applySettings();
 
 // ---- Toolbar icon ----
-// A target with an arrow in the bullseye while AdNone is on; the arrow is gone when AdNone is off,
-// everywhere or on the site in that tab. Black on light toolbars, white on dark ones. Firefox's and Safari's background pages can
+// The Ø has its bar while AdNone is on; the bar is gone (a plain O) when AdNone is off, everywhere or
+// on the site in that tab. Black on light toolbars, white on dark ones. Firefox's and Safari's background pages can
 // ask the theme themselves; Chrome's service worker hears it from content/state.js and the popup.
 // The tabs on a site where AdNone is off are reported by content/state.js too.
 const pageTheme = globalThis.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null;

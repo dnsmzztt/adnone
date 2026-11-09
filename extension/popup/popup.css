@@ -65,17 +65,21 @@ header {
   gap: 11px;
   padding: 16px 16px 12px 18px;
 }
-/* ---- The target: the arrow sits in the bullseye while AdNone is on. Turned off, it pulls out and
-   flies away; turned on, it flies back and lands with a small thud. ---- */
-.mark { width: 36px; height: 36px; flex: none; margin: -1px 2px 0 0; overflow: visible; --ink-1: #7a7a80; --ink-2: #18181a; }
+/* ---- The Ø: the O with its bar while AdNone is on. Turned off, the bar draws back into the centre
+   and is gone; turned on, it grows back out with a little spring. ---- */
+.mark { width: 34px; height: 34px; flex: none; margin: 0 3px 0 1px; --ink-1: #7a7a80; --ink-2: #18181a; }
 @media (prefers-color-scheme: dark) { .mark { --ink-1: #ffffff; --ink-2: #c6c6cc; } }
-.mark .arrow { transition: transform 0.55s cubic-bezier(0.2, 1.5, 0.4, 1), opacity 0.15s ease-out; }
-body.off .mark .arrow {
-  transform: translate(30px, -30px);
-  opacity: 0;
-  transition: transform 0.45s cubic-bezier(0.5, 0, 0.75, 0), opacity 0.3s ease-in 0.15s;
+.mark .bar {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: transform 0.5s cubic-bezier(0.34, 1.4, 0.64, 1), opacity 0.2s ease-out;
 }
-@media (prefers-reduced-motion: reduce) { .mark .arrow, body.off .mark .arrow { transition: opacity 0.2s; transform: none; } }
+body.off .mark .bar {
+  transform: scale(0);
+  opacity: 0;
+  transition: transform 0.4s cubic-bezier(0.5, 0, 0.75, 0), opacity 0.25s ease-in 0.15s;
+}
+@media (prefers-reduced-motion: reduce) { .mark .bar, body.off .mark .bar { transition: opacity 0.2s; transform: none; } }
 
 .brand { flex: 1; min-width: 0; }
 h1 { font-size: 17px; font-weight: 700; letter-spacing: -0.03em; margin: 0; }
