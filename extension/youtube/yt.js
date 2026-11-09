@@ -42,8 +42,11 @@
     for (const v of nativeVideos()) if (!v.paused) v.pause();
   }
 
+  // Only once our player page has loaded: before that the frame is still about:blank (Firefox
+  // reports a message sent to it as an error).
+  let frameReady = false;
   function send(msg) {
-    if (frame && frame.contentWindow) frame.contentWindow.postMessage({ an: 1, ...msg }, PLAYER_ORIGIN);
+    if (frame && frameReady && frame.contentWindow) frame.contentWindow.postMessage({ an: 1, ...msg }, PLAYER_ORIGIN);
   }
 
   function showPlayer(video) {
@@ -56,23 +59,24 @@
       frame.allow = 'autoplay; encrypted-media; fullscreen; picture-in-picture';
       frame.allowFullscreen = true;
       frame.referrerPolicy = 'strict-origin-when-cross-origin';
-      frame.addEventListener('load', () => { lastPage = ''; sendPage(); });
+      frameReady = false;
+      frame.addEventListener('load', () => { frameReady = true; lastPage = ''; sendPage(); });
       wrap.appendChild(frame);
+    }
+    if (video.id !== currentId) {
+      if (!frame.src) {
+        const q = new URLSearchParams({ v: video.id, t: String(video.t), origin: location.origin });
+        frame.src = `${PLAYER_URL}?${q}`; // before the frame is in the page: no about:blank load first
+      } else {
+        send({ type: 'load', id: video.id, t: video.t });
+      }
+      currentId = video.id;
     }
     // YouTube moves its player around the page (theater mode, layout changes, hover) and moving an
     // iframe reloads it. So ours lives directly in <body> and follows the player's position instead.
     if (!wrap.isConnected) {
       document.body.appendChild(wrap);
       requestAnimationFrame(place);
-    }
-    if (video.id !== currentId) {
-      if (!frame.src) {
-        const q = new URLSearchParams({ v: video.id, t: String(video.t), origin: location.origin });
-        frame.src = `${PLAYER_URL}?${q}`;
-      } else {
-        send({ type: 'load', id: video.id, t: video.t });
-      }
-      currentId = video.id;
     }
     sendPage();
     root.setAttribute('data-an-yt', '');

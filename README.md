@@ -37,7 +37,8 @@ le pagine aperte.
 ```bash
 npm run filters   # scarica e converte le liste di filtri aggiornate
 npm run build     # crea dist/<browser>
-PUPPETEER_EXECUTABLE_PATH="<Chrome for Testing>" node tests/e2e-chrome.mjs
+PUPPETEER_EXECUTABLE_PATH="<Chrome for Testing>" npm test   # test automatici su Chrome
+npm run test:firefox                                      # test automatici su Firefox (vedi sotto)
 tests/ios-crash-check.sh <udid-simulatore>
 ```
 
@@ -55,7 +56,15 @@ tests/ios-crash-check.sh <udid-simulatore>
   ricarica. Modalità cinema, video successivo/precedente e riproduzione automatica usano i
   pulsanti originali (nascosti) di YouTube; le scorciatoie da tastiera e i timestamp cliccati
   nella pagina vanno al nostro player.
+- **Sottotitoli**: il player incorporato li accende da solo quando la lingua del video è diversa da
+  quella del browser (scegliendo una traccia qualsiasi), anche alla ripresa dopo una pausa. Il bridge
+  mantiene invece l'ultima scelta fatta nel nostro player (`ytCaptions`, spenti all'inizio).
 - **Icone**: `assets/icon.svg` → `npm run icons` genera le PNG dell'estensione e dell'app Safari.
+  A 16 e 32 px (barra degli strumenti) si usa `assets/icon-toolbar.svg`: simbolo più grande e bordo
+  chiaro, perché la piastrella nera sparirebbe sulle barre scure.
+- **Test su Firefox**: `npx @puppeteer/browsers install firefox@stable` (una volta), poi
+  `npm run test:firefox`. AdNone viene installata come estensione temporanea; Firefox non lascia
+  ispezionare le pagine `moz-extension://`, quindi il test verifica l'effetto sul video.
 - **YouTube su Safari**: Safari non applica quella regola, quindi il player deve essere ospitato
   da una pagina web vera (da pubblicare sul dominio del prodotto). Da completare.
 - **Limiti di Safari**: Safari converte le regole in un content blocker e va in crash oltre un certo

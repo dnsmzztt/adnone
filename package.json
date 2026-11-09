@@ -4,6 +4,7 @@
   "description": "AdNone: adblocker cross-browser con player YouTube senza pubblicità",
   "scripts": {
     "test": "npm run build && node tests/e2e-chrome.mjs",
+    "test:firefox": "npm run build && node tests/e2e-firefox.mjs",
     "filters": "node scripts/build-filters.mjs --download",
     "build": "node scripts/build.mjs",
     "icons": "node scripts/render-icons.mjs"

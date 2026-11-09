@@ -58,6 +58,13 @@ html.an-embed.an-ctl .ytp-caption-window-container {
   let qMode = 'auto';                         // what the viewer sees selected in the quality menu
   let doneFor = null;                         // video id the popup quality was applied to
 
+  // Captions follow the viewer's last choice ('off' or 'language|kind'). The embed turns them on by
+  // itself when the video's language differs from the browser's, picking any track (even Japanese),
+  // at the start and again when playback resumes: so the choice is kept applied. The viewer changes
+  // it only through our controls, which update it here.
+  let ccPref = params.get('an_cc') || 'off';
+  let ccLast = 0;
+
   const player = () => {
     const p = document.getElementById('movie_player');
     return p && typeof p.getPlayerState === 'function' ? p : null;
@@ -137,6 +144,35 @@ html.an-embed.an-ctl .ytp-caption-window-container {
     attempt();
   }
 
+  function applyCaptionPref(p) {
+    if (call(p, 'getPlayerState') === -1) return; // not started yet
+    const cur = currentCaption(p);
+    if (ccPref === 'off') {
+      if (cur && Date.now() - ccLast > 400) {
+        ccLast = Date.now();
+        call(p, 'unloadModule', 'captions');
+      }
+      return;
+    }
+    const [lang, kind = ''] = ccPref.split('|');
+    const tracks = captionTracks(p);
+    const base = (l) => l.split('-')[0].toLowerCase();
+    const want = tracks.find((t) => t.lang === lang && t.kind === kind)
+      || tracks.find((t) => t.lang === lang)
+      || tracks.find((t) => base(t.lang) === base(lang));
+    if (!want) {
+      if (cur && Date.now() - ccLast > 400) {
+        ccLast = Date.now();
+        call(p, 'unloadModule', 'captions');
+      }
+      return;
+    }
+    if (cur && cur.lang === want.lang && cur.kind === want.kind) return;
+    if (Date.now() - ccLast < 1500) return; // setCaption is still trying
+    ccLast = Date.now();
+    setCaption(p, want);
+  }
+
   function errorText() {
     const e = document.querySelector('.ytp-error');
     return e && e.offsetParent ? (e.innerText || '').trim().slice(0, 200) : '';
@@ -177,6 +213,7 @@ html.an-embed.an-ctl .ytp-caption-window-container {
     const p = player();
     if (!p) return;
     applyForced(p);
+    applyCaptionPref(p);
     window.parent.postMessage(state(p), '*');
   }
 
@@ -205,6 +242,8 @@ html.an-embed.an-ctl .ytp-caption-window-container {
     },
     captions: (p, track) => {
       if (track && (typeof track.lang !== 'string' || typeof track.kind !== 'string')) return;
+      ccPref = track ? `${track.lang}|${track.kind}` : 'off'; // the viewer's choice from now on
+      ccLast = Date.now();
       setCaption(p, track || null);
     },
     controls: (_p, visible) => root.classList.toggle('an-ctl', !!visible),

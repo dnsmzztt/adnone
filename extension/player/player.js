@@ -3,7 +3,7 @@
 // through youtube/bridge.js, which runs inside it. Theater mode, fullscreen, next/previous and
 // autoplay are done by the YouTube page itself (yt.js), with YouTube's own buttons.
 (() => {
-  const { api, getSettings, EMBED_MARK, QUALITY_PARAM } = globalThis.AdNone;
+  const { api, getSettings, EMBED_MARK, QUALITY_PARAM, CAPTIONS_PARAM } = globalThis.AdNone;
   const YT_ORIGIN = 'https://www.youtube.com';
   const params = new URLSearchParams(location.search);
   const parentOrigin = params.get('origin');
@@ -28,7 +28,7 @@
   let st = null;            // last state from the bridge
   let stAt = 0;             // when it arrived (to move the progress bar smoothly between updates)
   let page = { theater: false, fs: false, autoplay: false, hasAutoplay: false, hasNext: false, hasPrev: false };
-  let lastCc = null;        // last captions track, for the CC button and the c key
+  let ccPref = 'off';       // the viewer's captions choice, remembered for the next videos
   let seekHold = null;      // { t, until }: show the target time until the player catches up
   let dragging = null;      // 'seek' | 'volume'
   let dragFrac = 0;
@@ -61,6 +61,7 @@
       [EMBED_MARK]: '1', autoplay: '1', enablejsapi: '1', playsinline: '1', rel: '0',
       controls: native ? '1' : '0', disablekb: native ? '0' : '1', iv_load_policy: '3',
       [QUALITY_PARAM]: quality,
+      [CAPTIONS_PARAM]: ccPref,
     });
     if (t > 0) q.set('start', String(Math.floor(t)));
     st = null;
@@ -347,21 +348,42 @@
     seek(st.t + dir / fps);
   }
 
+  // Captions: the choice is remembered (settings.ytCaptions) and applied to the next videos.
+  let lastLang = null; // language of the last captions shown, for the CC button and the c key
+  function setCaptions(track) {
+    cmd('captions', track ? { lang: track.lang, kind: track.kind } : null);
+    st.cc = track ? { lang: track.lang, kind: track.kind } : null;
+    if (track) lastLang = `${track.lang}|${track.kind}`;
+    ccPref = track ? `${track.lang}|${track.kind}` : 'off';
+    api.storage.local.set({ ytCaptions: ccPref });
+    render();
+  }
+
+  // Turning captions on: the last language used, else the browser's, else English, else the first.
+  function defaultTrack() {
+    const tracks = st.tracks;
+    const base = (l) => l.split('-')[0].toLowerCase();
+    const byPref = (pref) => {
+      if (!pref || pref === 'off') return null;
+      const [lang, kind = ''] = pref.split('|');
+      return tracks.find((t) => t.lang === lang && t.kind === kind) || tracks.find((t) => base(t.lang) === base(lang));
+    };
+    const byLang = (lang) => tracks.find((t) => base(t.lang) === lang && t.kind !== 'asr') || tracks.find((t) => base(t.lang) === lang);
+    return byPref(lastLang) || byLang(base(navigator.language || 'it')) || byLang('en')
+      || tracks.find((t) => t.kind !== 'asr') || tracks[0];
+  }
+
   function toggleCaptions() {
     if (!st || !st.tracks.length) return;
     if (st.cc) {
-      lastCc = st.cc;
-      cmd('captions', null);
-      st.cc = null;
+      lastLang = `${st.cc.lang}|${st.cc.kind}`;
+      setCaptions(null);
       bezel(null, 'Sottotitoli disattivati');
     } else {
-      const pref = lastCc || st.tracks.find((t) => t.kind !== 'asr') || st.tracks[0];
-      const track = st.tracks.find((t) => t.lang === pref.lang && t.kind === pref.kind) || st.tracks[0];
-      cmd('captions', { lang: track.lang, kind: track.kind });
-      st.cc = { lang: track.lang, kind: track.kind };
+      const track = defaultTrack();
+      setCaptions(track);
       bezel(null, track.name);
     }
-    render();
   }
 
   const pageAction = (name) => toParent({ type: 'action', name });
@@ -563,12 +585,7 @@
         const sel = !!st.cc && st.cc.lang === t.lang && st.cc.kind === t.kind;
         rows.push(item({
           label: t.name, opt: true, sel,
-          onClick: () => {
-            cmd('captions', { lang: t.lang, kind: t.kind });
-            st.cc = { lang: t.lang, kind: t.kind };
-            lastCc = st.cc;
-            closeMenu();
-          },
+          onClick: () => { setCaptions(t); closeMenu(); },
         }));
       }
     }
@@ -671,7 +688,9 @@
   // A new choice in the popup applies to the video that is playing.
   api.storage.onChanged.addListener(async (_c, area) => {
     if (area !== 'local') return;
-    const next = qualityOf(await getSettings());
+    const s = await getSettings();
+    ccPref = s.ytCaptions || 'off'; // also from other tabs; used by the next video
+    const next = qualityOf(s);
     if (next === quality) return;
     quality = next;
     cmd('forceQuality', quality);
@@ -679,6 +698,8 @@
 
   getSettings().then((s) => {
     quality = qualityOf(s);
+    ccPref = s.ytCaptions || 'off';
+    if (ccPref !== 'off') lastLang = ccPref;
     load(params.get('v'), Number(params.get('t')) || 0);
   });
 })();
