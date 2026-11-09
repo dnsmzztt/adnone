@@ -1,10 +1,8 @@
-/* AdNone popup: black and white liquid glass, like the player. The popup window is opaque, so an
-   ambient layer (soft light and a large blurred ∅) sits behind the glass panels for them to refract. */
+/* AdNone popup: black and white liquid glass, like the player, on a diagonal gradient (white to
+   grey on the light theme, black to graphite on the dark one), lit from the top left like the rims. */
 :root {
-  --base: #eceef2;
-  --bloom-1: rgb(255 255 255 / 0.95);
-  --bloom-2: rgb(0 0 0 / 0.07);
-  --ring: rgb(0 0 0 / 0.17);
+  --grad: linear-gradient(155deg, #ffffff 0%, #ececf0 50%, #cdcdd4 100%);
+  --base: #cdcdd4;
   --fg: #0b0b0c;
   --muted: rgb(20 20 24 / 0.55);
   --sep: rgb(0 0 0 / 0.07);
@@ -26,10 +24,8 @@
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --base: #050506;
-    --bloom-1: rgb(255 255 255 / 0.13);
-    --bloom-2: rgb(255 255 255 / 0.06);
-    --ring: rgb(255 255 255 / 0.3);
+    --grad: linear-gradient(155deg, #000000 0%, #141416 48%, #3a3a3f 100%);
+    --base: #3a3a3f;
     --fg: #ffffff;
     --muted: rgb(235 235 245 / 0.55);
     --sep: rgb(255 255 255 / 0.08);
@@ -51,35 +47,17 @@
 html { background: var(--base); }
 body {
   position: relative;
+  display: flow-root; /* keeps the header's top margin inside the gradient */
   margin: 0;
   width: 344px;
   overflow: hidden;
   font: 13px/1.3 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Helvetica Neue", Arial, sans-serif;
   letter-spacing: -0.01em;
   color: var(--fg);
-  background:
-    radial-gradient(120% 55% at 12% 0%, var(--bloom-1), transparent 62%),
-    radial-gradient(90% 50% at 100% 100%, var(--bloom-2), transparent 70%),
-    var(--base);
+  background: var(--grad);
   -webkit-font-smoothing: antialiased;
 }
 
-/* ---- Ambient layer ---- */
-.ambient { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
-.ambient span { position: absolute; filter: blur(18px); }
-.ring {
-  width: 330px; height: 330px;
-  left: 92px; top: 40px;
-  border-radius: 50%;
-  border: 44px solid var(--ring);
-}
-.slash {
-  width: 470px; height: 44px;
-  left: 22px; top: 183px;
-  border-radius: 22px;
-  background: var(--ring);
-  transform: rotate(-45deg);
-}
 header, main, footer { position: relative; }
 
 /* ---- Liquid glass ---- */
