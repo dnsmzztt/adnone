@@ -8,14 +8,17 @@ const svg = fs.readFileSync('assets/icon.svg', 'utf8');
 // dark ones (the extension switches between them with the browser's theme).
 const small = fs.readFileSync('assets/icon-toolbar.svg', 'utf8');
 const smallWhite = fs.readFileSync('assets/icon-toolbar-white.svg', 'utf8');
+// The full logo in white, for dark surfaces (the popup's header in the dark theme).
+const white = fs.readFileSync('assets/icon-white.svg', 'utf8');
 // iOS masks the app icon itself: it wants an opaque, square, full-bleed image.
-const fullBleed = svg.replace('rx="28.6"', 'rx="0"').replace('rx="27.9"', 'rx="0"');
+const fullBleed = svg.replace('rx="28.6"', 'rx="0"').replace('rx="27.8"', 'rx="0"');
 const APP = 'safari/AdNone/Shared (App)';
 const MAC = `${APP}/Assets.xcassets/AppIcon.appiconset`;
 
 const outputs = [
   ...[16, 32].map((s) => [s, `extension/icons/icon-${s}.png`, small]),
   ...[16, 32].map((s) => [s, `extension/icons/toolbar-white-${s}.png`, smallWhite]),
+  [96, 'extension/icons/logo-white-96.png', white],
   ...[48, 96, 128, 256, 512].map((s) => [s, `extension/icons/icon-${s}.png`]),
   [1024, 'assets/icon-1024.png'],
   [128, `${APP}/Resources/Icon.png`],

@@ -1,116 +1,216 @@
-/* AdNone popup: black and white, in the style of Apple's grouped settings. */
+/* AdNone popup: black and white liquid glass, like the player. The popup window is opaque, so an
+   ambient layer (soft light and a large blurred ∅) sits behind the glass panels for them to refract. */
 :root {
-  --bg: #f2f2f7;
-  --card: #ffffff;
-  --fg: #000000;
-  --muted: rgb(60 60 67 / 0.6);
-  --sep: rgb(60 60 67 / 0.18);
-  --track: rgb(120 120 128 / 0.16);
-  --on: #000000;
-  --knob-on: #ffffff;
-  --fill: rgb(120 120 128 / 0.12);
+  --base: #eceef2;
+  --bloom-1: rgb(255 255 255 / 0.95);
+  --bloom-2: rgb(0 0 0 / 0.07);
+  --ring: rgb(0 0 0 / 0.17);
+  --fg: #0b0b0c;
+  --muted: rgb(20 20 24 / 0.55);
+  --sep: rgb(0 0 0 / 0.07);
+  --glass: linear-gradient(180deg, rgb(255 255 255 / 0.74), rgb(255 255 255 / 0.48));
+  --rim-top: rgb(255 255 255 / 1);
+  --rim-side: rgb(255 255 255 / 0.55);
+  --rim-edge: rgb(0 0 0 / 0.06);
+  --shadow: 0 10px 30px rgb(0 0 0 / 0.08), 0 1px 2px rgb(0 0 0 / 0.05);
+  --track: rgb(0 0 0 / 0.08);
+  --track-inset: inset 0 1px 2px rgb(0 0 0 / 0.12);
+  --on: linear-gradient(180deg, #3b3b40, #050505);
+  --knob: linear-gradient(180deg, #ffffff, #ececf0);
+  --knob-on: linear-gradient(180deg, #ffffff, #ececf0);
+  --knob-on-hi: inset 0 1px 0 #fff;
+  --fill: rgb(0 0 0 / 0.05);
   --ease: cubic-bezier(0.32, 0.72, 0, 1);
+  --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
   color-scheme: light dark;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #000000;
-    --card: #1c1c1e;
+    --base: #050506;
+    --bloom-1: rgb(255 255 255 / 0.13);
+    --bloom-2: rgb(255 255 255 / 0.06);
+    --ring: rgb(255 255 255 / 0.3);
     --fg: #ffffff;
-    --muted: rgb(235 235 245 / 0.6);
-    --sep: rgb(84 84 88 / 0.6);
-    --track: rgb(120 120 128 / 0.32);
-    --on: #ffffff;
-    --knob-on: #000000;
-    --fill: rgb(118 118 128 / 0.24);
+    --muted: rgb(235 235 245 / 0.55);
+    --sep: rgb(255 255 255 / 0.08);
+    --glass: linear-gradient(180deg, rgb(255 255 255 / 0.11), rgb(255 255 255 / 0.045));
+    --rim-top: rgb(255 255 255 / 0.42);
+    --rim-side: rgb(255 255 255 / 0.1);
+    --rim-edge: rgb(255 255 255 / 0.08);
+    --shadow: 0 12px 34px rgb(0 0 0 / 0.55), 0 1px 2px rgb(0 0 0 / 0.4);
+    --track: rgb(255 255 255 / 0.12);
+    --track-inset: inset 0 1px 3px rgb(0 0 0 / 0.5);
+    --on: linear-gradient(180deg, #ffffff, #dedee3);
+    --knob: linear-gradient(180deg, #ffffff, #e4e4e9);
+    --knob-on: linear-gradient(180deg, #3d3d42, #070708);
+    --knob-on-hi: inset 0 1px 0 rgb(255 255 255 / 0.28);
+    --fill: rgb(255 255 255 / 0.08);
   }
 }
 * { box-sizing: border-box; }
+html { background: var(--base); }
 body {
+  position: relative;
   margin: 0;
-  width: 340px;
+  width: 344px;
+  overflow: hidden;
   font: 13px/1.3 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Helvetica Neue", Arial, sans-serif;
   letter-spacing: -0.01em;
-  background: var(--bg);
   color: var(--fg);
+  background:
+    radial-gradient(120% 55% at 12% 0%, var(--bloom-1), transparent 62%),
+    radial-gradient(90% 50% at 100% 100%, var(--bloom-2), transparent 70%),
+    var(--base);
   -webkit-font-smoothing: antialiased;
 }
 
+/* ---- Ambient layer ---- */
+.ambient { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+.ambient span { position: absolute; filter: blur(18px); }
+.ring {
+  width: 330px; height: 330px;
+  left: 92px; top: 40px;
+  border-radius: 50%;
+  border: 44px solid var(--ring);
+}
+.slash {
+  width: 470px; height: 44px;
+  left: 22px; top: 183px;
+  border-radius: 22px;
+  background: var(--ring);
+  transform: rotate(-45deg);
+}
+header, main, footer { position: relative; }
+
+/* ---- Liquid glass ---- */
+.glass {
+  position: relative;
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(14px) saturate(1.8);
+          backdrop-filter: blur(14px) saturate(1.8);
+  border-radius: 20px;
+  box-shadow:
+    inset 0 1px 0 var(--rim-top),
+    inset 0 0 0 0.5px var(--rim-edge),
+    var(--shadow);
+}
+/* Specular rim: bright at the top left, a faint return at the bottom right. */
+.glass::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(140deg, var(--rim-top), var(--rim-side) 22%, transparent 45%, transparent 72%, var(--rim-side));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+          mask-composite: exclude;
+  pointer-events: none;
+}
+
+/* ---- Header ---- */
 header {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 18px 18px 6px;
+  margin: 14px 14px 0;
+  padding: 12px 14px 12px 12px;
 }
-header img { border-radius: 10px; box-shadow: 0 2px 8px rgb(0 0 0 / 0.18); }
+header picture { display: flex; flex: none; }
+header img {
+  border-radius: 11px;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.22);
+}
+@media (prefers-color-scheme: dark) {
+  header img { box-shadow: 0 4px 16px rgb(0 0 0 / 0.6), 0 0 0 0.5px rgb(255 255 255 / 0.12); }
+}
 .brand { flex: 1; min-width: 0; }
-h1 { font-size: 20px; font-weight: 700; letter-spacing: -0.025em; margin: 0; }
-.status { color: var(--muted); font-size: 12px; margin-top: 1px; }
+h1 { font-size: 19px; font-weight: 700; letter-spacing: -0.025em; margin: 0; }
+.status { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; margin-top: 2px; }
+.dot {
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: var(--fg);
+  box-shadow: 0 0 6px var(--fg);
+  opacity: 0.85;
+  transition: all 0.3s var(--ease);
+}
+body.off .dot { background: transparent; box-shadow: inset 0 0 0 1px var(--muted); }
 
 main { padding: 0 14px; }
-section { margin-top: 18px; }
+section { margin-top: 16px; }
 h2 {
-  margin: 0 0 6px 14px;
+  margin: 0 0 7px 14px;
   font-size: 11px;
   font-weight: 600;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
   color: var(--muted);
 }
-.group {
-  background: var(--card);
-  border-radius: 14px;
-  overflow: hidden;
-}
+.group { border-radius: 18px; }
 .row {
   position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  min-height: 46px;
+  min-height: 50px;
   padding: 9px 14px;
 }
 .row[hidden] { display: none; }
-.row + .row::before {
+.row + .row::after {
   content: "";
   position: absolute;
-  left: 14px; right: 0; top: 0;
+  left: 14px; right: 14px; top: 0;
   height: 0.5px;
   background: var(--sep);
 }
 .text { min-width: 0; }
 .label { font-size: 14px; font-weight: 500; }
 .hint { color: var(--muted); font-size: 12px; margin-top: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.note { color: var(--muted); font-size: 12px; margin: 6px 14px 0; }
-footer { color: var(--muted); font-size: 11px; text-align: center; padding: 18px 16px 16px; }
+.note { color: var(--muted); font-size: 12px; margin: 7px 14px 0; }
+footer { color: var(--muted); font-size: 11px; text-align: center; padding: 16px 16px 16px; }
 
-body.off .needs-on, body.off #site { opacity: 0.4; pointer-events: none; transition: opacity 0.3s var(--ease); }
+body.off main { opacity: 0.4; pointer-events: none; }
+main { transition: opacity 0.3s var(--ease); }
 
-/* Switch */
-.switch { position: relative; width: 44px; height: 26px; flex: none; }
+/* ---- Switch: glass capsule knob that swells while pressed ---- */
+.switch { position: relative; width: 48px; height: 28px; flex: none; }
 .switch input { opacity: 0; width: 0; height: 0; position: absolute; }
 .switch span {
-  position: absolute; inset: 0; border-radius: 13px; background: var(--track);
-  transition: background 0.3s var(--ease); cursor: pointer;
+  position: absolute; inset: 0; border-radius: 14px;
+  background: var(--track);
+  box-shadow: var(--track-inset);
+  transition: background 0.35s var(--ease);
+  cursor: pointer;
 }
+.switch input:checked + span { background: var(--on); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.25), inset 0 0 0 0.5px rgb(0 0 0 / 0.08); }
 .switch span::after {
-  content: ""; position: absolute; top: 2px; left: 2px; width: 22px; height: 22px;
-  border-radius: 50%; background: #fff;
-  box-shadow: 0 2px 6px rgb(0 0 0 / 0.16), 0 0 0 0.5px rgb(0 0 0 / 0.04);
-  transition: transform 0.35s var(--ease), background 0.3s var(--ease);
+  content: "";
+  position: absolute;
+  top: 3px; left: 3px;
+  width: 26px; height: 22px;
+  border-radius: 11px;
+  background: var(--knob);
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.22), 0 0 0 0.5px rgb(0 0 0 / 0.06), inset 0 1px 0 #fff;
+  transition: transform 0.45s var(--spring), width 0.3s var(--spring), background 0.3s var(--ease);
 }
-.switch input:checked + span { background: var(--on); }
-.switch input:checked + span::after { transform: translateX(18px); background: var(--knob-on); }
+.switch input:checked + span::after {
+  transform: translateX(16px);
+  background: var(--knob-on);
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.3), var(--knob-on-hi);
+}
+.switch:active span::after { width: 30px; transform: scale(1.06); }
+.switch:active input:checked + span::after { transform: translateX(12px) scale(1.06); }
 .switch input:focus-visible + span { outline: 2px solid var(--fg); outline-offset: 2px; }
 .switch input:disabled + span { opacity: 0.4; cursor: default; }
 
-/* Pop-up menu */
+/* ---- Pop-up menu, as a small glass capsule ---- */
 .select { position: relative; }
 .select::after {
   content: "";
   position: absolute;
-  right: 10px; top: 50%;
+  right: 11px; top: 50%;
   width: 8px; height: 12px;
   margin-top: -6px;
   background: var(--muted);
@@ -126,8 +226,9 @@ select {
   color: var(--fg);
   background: var(--fill);
   border: 0;
-  border-radius: 8px;
-  padding: 6px 28px 6px 11px;
+  border-radius: 999px;
+  padding: 6px 30px 6px 13px;
+  box-shadow: inset 0 1px 0 var(--rim-top), inset 0 0 0 0.5px var(--rim-edge);
   cursor: pointer;
 }
 select:focus-visible { outline: 2px solid var(--fg); outline-offset: 1px; }

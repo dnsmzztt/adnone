@@ -6,11 +6,17 @@
   <link rel="stylesheet" href="popup.css">
 </head>
 <body>
-  <header>
-    <img src="../icons/icon-96.png" alt="" width="40" height="40">
+  <!-- Ambient light and a large blurred ∅ behind the glass panels, so the glass has something to refract. -->
+  <div class="ambient" aria-hidden="true"><span class="ring"></span><span class="slash"></span></div>
+
+  <header class="glass">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="../icons/logo-white-96.png">
+      <img src="../icons/icon-96.png" alt="" width="44" height="44">
+    </picture>
     <div class="brand">
       <h1>AdNone</h1>
-      <div class="status" id="status">Protezione attiva</div>
+      <div class="status"><span class="dot"></span><span id="status">Protezione attiva</span></div>
     </div>
     <label class="switch" title="Protezione attiva">
       <input type="checkbox" id="enabled" aria-label="Protezione attiva"><span></span>
@@ -20,7 +26,7 @@
   <main>
     <section id="site" hidden>
       <h2>Questo sito</h2>
-      <div class="group">
+      <div class="group glass">
         <div class="row">
           <div class="text">
             <div class="label">Blocca pubblicità</div>
@@ -34,7 +40,7 @@
 
     <section class="needs-on">
       <h2>YouTube</h2>
-      <div class="group">
+      <div class="group glass">
         <div class="row">
           <div class="text">
             <div class="label">Senza pubblicità</div>
@@ -72,7 +78,7 @@
 
     <section class="needs-on">
       <h2>Privacy</h2>
-      <div class="group">
+      <div class="group glass">
         <div class="row">
           <div class="text">
             <div class="label">Blocca i tracker</div>
