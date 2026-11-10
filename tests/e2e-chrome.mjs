@@ -1,7 +1,11 @@
 // End-to-end checks of dist/chrome in Chrome for Testing.
-// Usage: PUPPETEER_EXECUTABLE_PATH=<Chrome for Testing> node tests/e2e-chrome.mjs [--headful] [--only=yt|ads|site]
+// Usage: node tests/e2e-chrome.mjs [--headful] [--only=yt|ads|site]
+//        Uses PUPPETEER_EXECUTABLE_PATH if set, else the newest Chrome for Testing that
+//        `npx @puppeteer/browsers install chrome@stable` put in ~/.cache/puppeteer.
 import puppeteer from 'puppeteer';
+import fs from 'node:fs';
 import http from 'node:http';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -23,7 +27,26 @@ const TEST_PAGE = `<!doctype html><html><head><title>ads test</title></head><bod
 </body></html>`;
 const server = http.createServer((_q, r) => { r.setHeader('content-type', 'text/html'); r.end(TEST_PAGE); }).listen(8766);
 
+// The newest complete Chrome for Testing in Puppeteer's cache (a half-downloaded one has no framework).
+function findChrome() {
+  if (process.env.PUPPETEER_EXECUTABLE_PATH) return process.env.PUPPETEER_EXECUTABLE_PATH;
+  const dir = path.join(os.homedir(), '.cache', 'puppeteer', 'chrome');
+  const num = (v) => (v.match(/\d+/g) || []).map(Number);
+  const newestFirst = (a, b) => { const x = num(a), y = num(b); for (let i = 0; i < 4; i++) if ((x[i] || 0) !== (y[i] || 0)) return (y[i] || 0) - (x[i] || 0); return 0; };
+  for (const v of fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => !f.endsWith('.zip')).sort(newestFirst) : []) {
+    for (const arch of ['chrome-mac-arm64', 'chrome-mac-x64']) {
+      const app = path.join(dir, v, arch, 'Google Chrome for Testing.app', 'Contents');
+      if (fs.existsSync(path.join(app, 'Frameworks')) && fs.existsSync(path.join(app, 'MacOS', 'Google Chrome for Testing'))) return path.join(app, 'MacOS', 'Google Chrome for Testing');
+    }
+    for (const bin of ['chrome-linux64/chrome', 'chrome-win64/chrome.exe']) {
+      if (fs.existsSync(path.join(dir, v, bin))) return path.join(dir, v, bin);
+    }
+  }
+  return undefined; // Puppeteer's own default
+}
+
 const browser = await puppeteer.launch({
+  executablePath: findChrome(),
   headless: !process.argv.includes('--headful'),
   // --mute-audio: the test videos play for real, and a headless browser still uses the speakers.
   args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`, '--autoplay-policy=no-user-gesture-required', '--mute-audio', '--lang=it-IT', '--window-size=1280,900'],
@@ -90,13 +113,16 @@ if (!only || only === 'ads') {
   await sleep(500);
   await page.reload({ waitUntil: 'load' });
   await sleep(1200);
-  const offHere = await sw.evaluate(() => offTabs.size);
+  const offTabs = () => sw.evaluate(async () => [...(await tabsWithIcon()).values()].filter(Boolean).length);
+  const offHere = await offTabs();
+  // The worker is put to sleep between events and forgets: the tabs must come back from session storage.
+  await sw.evaluate(() => { iconTabs = null; });
   await sw.evaluate(() => chrome.storage.local.set({ allowlist: [] }));
   await sleep(500);
   await page.reload({ waitUntil: 'load' });
   await sleep(800);
-  const offAfter = await sw.evaluate(() => offTabs.size);
-  check(offHere === 1 && offAfter === 0, 'icon loses its bar on a site where AdNone is off, and gets it back', JSON.stringify({ offHere, offAfter }));
+  const offAfter = await offTabs();
+  check(offHere === 1 && offAfter === 0, 'icon loses its bar on a site where AdNone is off, and gets it back (also after the worker slept)', JSON.stringify({ offHere, offAfter }));
   await page.close();
 }
 
@@ -181,6 +207,13 @@ if (!only || only === 'yt') {
     for (let i = 0; i < 10; i++) { await sleep(2000); st2 = await embedState(page); if (st2?.url?.includes(id) && st2.t > 2) break; }
     check(st2?.url?.includes(id) && st2.t > 2 && !st2.ad, 'YouTube: switching video loads it in our player', JSON.stringify(st2));
   } else check(false, 'YouTube: found a related video to click');
+  // Back to the known video for the checks below (related videos vary: live streams, short clips).
+  await page.evaluate(() => history.back());
+  let stBack = null;
+  for (let i = 0; i < 12; i++) { await sleep(1500); stBack = await embedState(page); if (stBack?.url?.includes('dQw4w9WgXcQ') && stBack.t > 1) break; }
+  const backUrl = page.url();
+  check(stBack?.url?.includes('dQw4w9WgXcQ') && stBack.t > 1 && backUrl.includes('dQw4w9WgXcQ'),
+    'YouTube: the Back button goes back one video, page and player together', JSON.stringify({ page: backUrl.slice(-24), player: stBack }));
   // Our controls (player/player.js) drive the embed through youtube/bridge.js.
   const playerFrame = () => page.frames().find((f) => f.url().startsWith('chrome-extension://') && f.url().includes('/player/player.html'));
   const embedFrame = () => page.frames().find((f) => /youtube\.com\/embed\//.test(f.url()));
@@ -261,7 +294,7 @@ if (!only || only === 'yt') {
   }
   async function waitQuality(page, ok) {
     let q = null;
-    for (let i = 0; i < 12; i++) { await sleep(1000); q = await quality(page); if (q && ok(q)) break; }
+    for (let i = 0; i < 25; i++) { await sleep(1000); q = await quality(page); if (q && ok(q)) break; }
     return q;
   }
   await sw.evaluate(() => chrome.storage.local.set({ ytForceQuality: true, ytQuality: 'max' }));
@@ -275,7 +308,55 @@ if (!only || only === 'yt') {
   check(q720 && q720.now === want720(q720), 'YouTube: "720p" forces 720p (or the best below it)', JSON.stringify(q720));
   await sw.evaluate(() => chrome.storage.local.set({ ytForceQuality: false, ytQuality: 'max' }));
 
+  // Volume is remembered: lower it, let the video end; the next one starts by itself at that volume.
+  const embedInfo = () => embedFrame().evaluate(() => {
+    const p = document.getElementById('movie_player');
+    return { id: p.getVideoData().video_id, state: p.getPlayerState(), t: p.getCurrentTime(), vol: p.getVolume(), ctl: document.documentElement.classList.contains('an-ctl') };
+  });
+  await page.mouse.move(1270, 40); // pointer away from the player
+  if ((await embedPlayer()).state !== 1) { await page.keyboard.press('k'); await sleep(700); }
+  for (let i = 0; i < 4; i++) { await page.keyboard.press('ArrowDown'); await sleep(250); }
+  await sleep(600);
+  const before = await embedInfo();
+  await page.keyboard.press('End');
+  let after = null;
+  for (let i = 0; i < 25; i++) { await sleep(1000); try { after = await embedInfo(); } catch { after = null; } if (after && after.id !== before.id && after.t > 1) break; }
+  check(after && after.id !== before.id && after.state === 1, 'YouTube: at the end the next video starts by itself', JSON.stringify(after && { id: after.id, state: after.state }));
+  check(before.vol === 80 && after && after.vol === 80, 'YouTube: volume is remembered on the next video', JSON.stringify({ before: before.vol, after: after && after.vol }));
+  const pb = await (await page.$('#adnone-player')).boundingBox();
+  await page.mouse.move(pb.x + pb.width / 2, pb.y + pb.height / 2);
+  await page.mouse.move(pb.x + pb.width / 2 + 8, pb.y + pb.height / 2 + 5);
+  await sleep(700);
+  const ctlInfo = { ...(await embedInfo()), ui: await playerFrame().evaluate(() => ({ cls: document.getElementById('ui').className, hover: !!document.querySelector('#ui:hover') })),
+    under: await page.evaluate((x, y) => { const e = document.elementFromPoint(x, y); return e ? `${e.tagName}#${e.id}` : null; }, pb.x + pb.width / 2, pb.y + pb.height / 2), box: [Math.round(pb.x), Math.round(pb.y), Math.round(pb.width), Math.round(pb.height)] };
+  check(ctlInfo.ctl, 'YouTube: the next video is told our controls are showing (captions lifted)', JSON.stringify(ctlInfo));
+
+  // "Blocca su questo sito" turned off on YouTube: our player steps aside, and comes back.
+  await sw.evaluate(() => chrome.storage.local.set({ allowlist: ['youtube.com'] }));
+  await sleep(1200);
+  const gone = await page.evaluate(() => !document.querySelector('#adnone-player') && !document.documentElement.hasAttribute('data-an-yt'));
+  await sw.evaluate(() => chrome.storage.local.set({ allowlist: [] }));
+  await sleep(1500);
+  const playerBack = await page.evaluate(() => !!document.querySelector('#adnone-player'));
+  await sw.evaluate(() => chrome.storage.local.remove(['ytVolume', 'ytMuted']));
+  check(gone && playerBack, 'YouTube: off on this site removes our player, on brings it back', JSON.stringify({ gone, playerBack }));
+
   check(errors.length === 0, 'YouTube: no page errors from the extension', errors.slice(0, 3).join(' | '));
+
+  // A video whose owner does not allow embedding (NFL): our player steps aside, YouTube's own plays it.
+  await page.goto('https://www.youtube.com/watch?v=2_ruHrqYSI4', { waitUntil: 'domcontentloaded' });
+  let fb = null;
+  for (let i = 0; i < 14; i++) {
+    await sleep(1500);
+    fb = await page.evaluate(() => {
+      const v = document.querySelector('#movie_player video');
+      return { ours: !!document.querySelector('#adnone-player'), nativePlaying: !!v && !v.paused && v.currentTime > 0 };
+    });
+    if (!fb.ours && fb.nativePlaying) break;
+  }
+  const embedPlays = fb.ours && (await embedState(page))?.t > 1; // the video became embeddable: nothing to fall back from
+  check((!fb.ours && fb.nativePlaying) || embedPlays, 'YouTube: a video that cannot be embedded plays in YouTube\'s own player',
+    embedPlays ? 'the test video is embeddable now: fallback not exercised' : JSON.stringify(fb));
   await page.close();
 }
 

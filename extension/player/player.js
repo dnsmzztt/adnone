@@ -3,10 +3,11 @@
 // through youtube/bridge.js, which runs inside it. Theater mode, fullscreen, next/previous and
 // autoplay are done by the YouTube page itself (yt.js), with YouTube's own buttons.
 (() => {
-  const { api, getSettings, EMBED_MARK, QUALITY_PARAM, CAPTIONS_PARAM } = globalThis.AdNone;
+  const { api, getSettings, EMBED_MARK, QUALITY_PARAM, CAPTIONS_PARAM, VOLUME_PARAM, MUTED_PARAM, LOAD_PARAM } = globalThis.AdNone;
   const YT_ORIGIN = 'https://www.youtube.com';
   const params = new URLSearchParams(location.search);
-  const parentOrigin = params.get('origin');
+  // Only the YouTube page frames us (see web_accessible_resources): talk to nobody else.
+  const parentOrigin = params.get('origin') === YT_ORIGIN ? YT_ORIGIN : null;
   const $ = (s) => document.querySelector(s);
   const yt = $('#yt');
   const ui = $('#ui');
@@ -29,6 +30,11 @@
   let stAt = 0;             // when it arrived (to move the progress bar smoothly between updates)
   let page = { theater: false, fs: false, autoplay: false, hasAutoplay: false, hasNext: false, hasPrev: false };
   let ccPref = 'off';       // the viewer's captions choice, remembered for the next videos
+  let volPref = null;       // { vol, muted }: the viewer's volume, remembered for the next videos
+  let volTimer = null;
+  let loadedId = null;      // the video we asked the embed for
+  let loadSeq = 0;          // which load this is: states from an earlier embed are dropped
+  let errorTicks = 0;       // states in a row in which the embed showed an error
   let seekHold = null;      // { t, until }: show the target time until the player catches up
   let dragging = null;      // 'seek' | 'volume'
   let dragFrac = 0;
@@ -62,17 +68,32 @@
       controls: native ? '1' : '0', disablekb: native ? '0' : '1', iv_load_policy: '3',
       [QUALITY_PARAM]: quality,
       [CAPTIONS_PARAM]: ccPref,
+      [LOAD_PARAM]: String(++loadSeq),
     });
+    if (volPref) {
+      q.set(VOLUME_PARAM, String(volPref.vol));
+      q.set(MUTED_PARAM, volPref.muted ? '1' : '0');
+    }
     if (t > 0) q.set('start', String(Math.floor(t)));
     st = null;
     seekHold = null;
+    loadedId = id;
+    errorTicks = 0;
+    lastControls = null; // the new embed has not been told whether our controls are showing
     closeMenu();
     ui.classList.add('loading');
-    yt.src = `${YT_ORIGIN}/embed/${id}?${q}`;
+    const url = `${YT_ORIGIN}/embed/${id}?${q}`;
+    // The first load sets the frame's address; the next ones replace it, so changing video leaves no
+    // entry in the tab's history (the Back button would otherwise go back inside our player only,
+    // leaving the YouTube page on another video).
+    if (loadSeq > 1 && yt.contentWindow) {
+      try { yt.contentWindow.location.replace(url); return; } catch { /* fall through */ }
+    }
+    yt.src = url;
   }
 
   yt.addEventListener('load', () => {
-    startListening();
+    if (native) startListening();
     // No word from the bridge (Safari, or YouTube changed something): use the embed's own controls.
     clearTimeout(bridgeTimer);
     if (!native) {
@@ -80,13 +101,13 @@
         if (st || native) return;
         native = true;
         ui.hidden = true;
-        const m = yt.src.match(/\/embed\/([\w-]{11})/);
-        if (m) load(m[1], 0);
+        if (loadedId) load(loadedId, 0);
       }, 10000);
     }
   });
 
-  // The embed only sends its own player events (used for "ended") after a "listening" message.
+  // Without the bridge the end of the video comes from YouTube's own embed API, which only sends
+  // its player events after a "listening" message.
   function startListening() {
     clearInterval(listening);
     let tries = 0;
@@ -305,7 +326,18 @@
     if (v === 0) cmd('mute', true);
     st.vol = v || st.vol;
     st.muted = v === 0;
+    rememberVolume();
     render();
+  }
+
+  // The volume is remembered (settings.ytVolume / ytMuted) and given to the next videos.
+  function rememberVolume() {
+    clearTimeout(volTimer);
+    volTimer = setTimeout(() => {
+      if (!st) return;
+      volPref = { vol: Math.round(st.vol), muted: !!st.muted };
+      api.storage.local.set({ ytVolume: volPref.vol, ytMuted: volPref.muted });
+    }, 300);
   }
 
   function toggleMute() {
@@ -315,6 +347,7 @@
     cmd('mute', !unmute);
     st.muted = !unmute;
     if (unmute && st.vol === 0) st.vol = 50;
+    rememberVolume();
     render();
     return unmute;
   }
@@ -659,16 +692,25 @@
     if (e.source === yt.contentWindow && e.origin === YT_ORIGIN) {
       let d = e.data;
       if (d && d.an === 1 && d.type === 'state') {
-        if (native) return;
+        // The previous video's embed can still speak after the next one was asked for: not its turn.
+        if (native || d.n !== String(loadSeq)) return;
         clearTimeout(bridgeTimer);
-        const first = !st;
+        const prev = st;
         st = d;
         stAt = performance.now();
+        if (!prev) lastControls = null; // first word from a new embed: tell it whether our controls show
         render();
-        if (first) wake();
+        if (!prev) wake();
+        // The embed cannot play this video (its owner does not allow embedding, an age limit...):
+        // hand it back to YouTube's own player, once the error has stayed for a moment.
+        errorTicks = d.error ? errorTicks + 1 : 0;
+        if (errorTicks === 3) toParent({ type: 'unplayable', id: loadedId });
+        // The video just ended: the YouTube page moves on (autoplay, playlists).
+        if (prev && prev.id === d.id && prev.state !== S.ENDED && d.state === S.ENDED) toParent({ type: 'ended' });
         return;
       }
-      // YouTube's own embed API messages: only "ended" is used (for autoplay / playlists).
+      // Without the bridge: YouTube's own embed API messages, only for "ended".
+      if (!native) return;
       try { d = typeof d === 'string' ? JSON.parse(d) : d; } catch { return; }
       if (!d || !d.event) return;
       clearInterval(listening);
@@ -690,6 +732,7 @@
     if (area !== 'local') return;
     const s = await getSettings();
     ccPref = s.ytCaptions || 'off'; // also from other tabs; used by the next video
+    if (s.ytVolume !== null) volPref = { vol: s.ytVolume, muted: !!s.ytMuted };
     const next = qualityOf(s);
     if (next === quality) return;
     quality = next;
@@ -700,6 +743,7 @@
     quality = qualityOf(s);
     ccPref = s.ytCaptions || 'off';
     if (ccPref !== 'off') lastLang = ccPref;
+    if (s.ytVolume !== null) volPref = { vol: s.ytVolume, muted: !!s.ytMuted };
     load(params.get('v'), Number(params.get('t')) || 0);
   });
 })();

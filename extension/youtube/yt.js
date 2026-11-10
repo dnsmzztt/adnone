@@ -4,7 +4,7 @@
 // but is kept paused, so the site keeps working normally and does not see any blocked requests.
 (() => {
   if (window.top !== window) return;
-  const { api, getSettings } = globalThis.AdNone;
+  const { api, getSettings, hostMatches } = globalThis.AdNone;
   const root = document.documentElement;
   const PLAYER_URL = api.runtime.getURL('player/player.html');
   const PLAYER_ORIGIN = new URL(PLAYER_URL).origin;
@@ -14,6 +14,10 @@
   let frame = null;
   let currentId = null;
   let lastPage = '';
+  // Videos our player cannot play (embedding not allowed by the owner, age limits): for these we
+  // step aside and YouTube's own player plays them.
+  const nativeOnly = new Set();
+  let resumedNative = null;
 
   function parseTime(t) {
     if (!t) return 0;
@@ -106,6 +110,17 @@
     wrap.style.height = `${r.height}px`;
   }
 
+  // Our player is gone for a video it could not play: start YouTube's own, which we had paused.
+  function resumeNative(id) {
+    if (resumedNative === id) return;
+    for (const v of nativeVideos()) {
+      resumedNative = id;
+      const playing = v.play();
+      if (playing && playing.catch) playing.catch(() => {}); // autoplay refused: the viewer presses play
+      break;
+    }
+  }
+
   function hidePlayer() {
     if (wrap && document.fullscreenElement === wrap) document.exitFullscreen().catch(() => {});
     if (wrap) wrap.remove();
@@ -166,9 +181,15 @@
 
   function tick() {
     if (!settings) return;
-    root.toggleAttribute('data-an-noshorts', settings.enabled && settings.hideShorts);
-    const video = settings.enabled && settings.ytPlayer ? currentVideo() : null;
-    if (video) showPlayer(video); else hidePlayer();
+    // Off everywhere, or "Blocca su questo sito" turned off on YouTube: leave YouTube as it is.
+    const on = settings.enabled && !hostMatches(location.hostname.replace(/^www\./, ''), settings.allowlist);
+    root.toggleAttribute('data-an-noshorts', on && settings.hideShorts);
+    const video = on && settings.ytPlayer ? currentVideo() : null;
+    if (video && !nativeOnly.has(video.id)) showPlayer(video);
+    else {
+      hidePlayer();
+      if (video) resumeNative(video.id);
+    }
     if (wrap) sendPage();
   }
 
@@ -184,6 +205,7 @@
     const d = e.data;
     if (!d || d.an !== 1) return;
     if (d.type === 'ended') playNext();
+    else if (d.type === 'unplayable' && d.id === currentId) { nativeOnly.add(d.id); tick(); }
     else if (d.type === 'action' && typeof d.name === 'string') onAction(d.name);
   });
 

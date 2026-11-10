@@ -11,6 +11,8 @@
     ytForceQuality: false, // YouTube: force the player quality instead of YouTube's automatic choice
     ytQuality: 'max',   // 'max' or a YouTube quality label (hd2160, hd1440, hd1080, hd720, large, medium)
     ytCaptions: 'off',  // YouTube: the viewer's last captions choice, 'off' or 'language|kind'
+    ytVolume: null,     // YouTube: the viewer's last volume (0-100), null until they change it
+    ytMuted: false,     // YouTube: whether the viewer left the player muted
     allowlist: [],      // sites where blocking is off
   };
 
@@ -35,5 +37,8 @@
     EMBED_MARK: 'an_embed',
     QUALITY_PARAM: 'an_q', // quality the embed should use (read by youtube/bridge.js)
     CAPTIONS_PARAM: 'an_cc', // captions the embed should show: 'off' or 'language|kind'
+    VOLUME_PARAM: 'an_vol',  // volume the embed should start with (0-100)
+    MUTED_PARAM: 'an_m',     // '1' when the embed should start muted
+    LOAD_PARAM: 'an_n',      // number of this load: the embed echoes it, so late words from the previous video are ignored
   };
 })();

@@ -5,6 +5,12 @@
 (() => {
   const params = new URLSearchParams(location.search);
   if (params.get('an_embed') !== '1' || window.parent === window) return;
+  // Only for our player page: an extension page. Another site adding an_embed=1 to an embed gets
+  // nothing (where the browser tells us the parent's origin; commands are checked in any case).
+  const EXTENSION = /^(chrome-extension|moz-extension|safari-web-extension):\/\//;
+  const ancestors = location.ancestorOrigins;
+  if (ancestors && ancestors.length && !EXTENSION.test(ancestors[0])) return;
+  const parentOrigin = ancestors && ancestors.length ? ancestors[0] : '*';
   const root = document.documentElement;
   root.classList.add('an-embed');
 
@@ -71,6 +77,20 @@ html.an-embed.an-cc-off .ytp-caption-window-container {
   let ccLast = 0;
   const markCaptionsOff = () => root.classList.toggle('an-cc-off', ccPref === 'off');
   markCaptionsOff();
+
+  // Volume: the embed forgets it from one video to the next (each video is a new embed), so our
+  // page passes the viewer's last volume and it is applied as the player starts.
+  const volParam = params.get('an_vol');
+  let volPref = volParam !== null && volParam !== '' && Number.isFinite(Number(volParam))
+    ? { vol: Math.max(0, Math.min(100, Math.round(Number(volParam)))), muted: params.get('an_m') === '1' }
+    : null;
+  function applyVolume(p) {
+    if (!volPref) return;
+    call(p, 'setVolume', volPref.vol);
+    if (volPref.muted) call(p, 'mute'); // never unmute here: that is the browser's and the viewer's call
+    const started = call(p, 'getPlayerState') !== -1;
+    if (started && call(p, 'getVolume') === volPref.vol && (!volPref.muted || call(p, 'isMuted'))) volPref = null;
+  }
 
   const player = () => {
     const p = document.getElementById('movie_player');
@@ -194,6 +214,7 @@ html.an-embed.an-cc-off .ytp-caption-window-container {
     return {
       an: 1,
       type: 'state',
+      n: params.get('an_n') || '',
       id: data.video_id || '',
       title: data.title || '',
       live: !!data.isLive,
@@ -219,9 +240,10 @@ html.an-embed.an-cc-off .ytp-caption-window-container {
     adopt();
     const p = player();
     if (!p) return;
+    applyVolume(p);
     applyForced(p);
     applyCaptionPref(p);
-    window.parent.postMessage(state(p), '*');
+    window.parent.postMessage(state(p), parentOrigin);
   }
 
   const COMMANDS = {
@@ -230,10 +252,11 @@ html.an-embed.an-cc-off .ytp-caption-window-container {
     seek: (p, t) => { if (Number.isFinite(t)) call(p, 'seekTo', Math.max(0, t), true); },
     volume: (p, v) => {
       if (!Number.isFinite(v)) return;
+      volPref = null; // the viewer's hand on the volume wins over the remembered one
       call(p, 'setVolume', Math.max(0, Math.min(100, Math.round(v))));
       if (v > 0) call(p, 'unMute');
     },
-    mute: (p, on) => call(p, on ? 'mute' : 'unMute'),
+    mute: (p, on) => { volPref = null; call(p, on ? 'mute' : 'unMute'); },
     rate: (p, r) => { if (Number.isFinite(r)) call(p, 'setPlaybackRate', r); },
     quality: (p, q) => {
       if (q !== 'auto' && !ORDER.includes(q)) return;
@@ -258,10 +281,11 @@ html.an-embed.an-cc-off .ytp-caption-window-container {
   };
 
   window.addEventListener('message', (e) => {
-    if (e.source !== window.parent) return;
+    if (e.source !== window.parent || !EXTENSION.test(e.origin)) return;
     const d = e.data;
     if (!d || d.an !== 1 || d.type !== 'cmd' || !Object.hasOwn(COMMANDS, d.fn)) return;
     const p = player();
+    if (d.fn === 'controls') { COMMANDS.controls(p, ...(Array.isArray(d.args) ? d.args : [])); return; } // needs no player
     if (!p) return;
     COMMANDS[d.fn](p, ...(Array.isArray(d.args) ? d.args : []));
     report();

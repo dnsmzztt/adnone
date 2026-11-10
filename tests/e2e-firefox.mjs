@@ -164,6 +164,8 @@ if (!only || only === 'yt') {
   await press('ArrowDown', 600);
   check((await state()).vol === v0 - 5, 'YouTube: ↓ lowers the volume');
   await press('ArrowUp', 600);
+  await press('ArrowDown', 400);
+  await press('ArrowDown', 700); // left at 90: checked on the next video
   await press('>', 600);
   check((await state()).rate === 1.25, 'YouTube: > speeds up');
   await press('<', 600);
@@ -171,8 +173,12 @@ if (!only || only === 'yt') {
   // Theater mode and fullscreen are done with YouTube's own page, without reloading our player.
   const loads = embedLoads;
   const th0 = await page.evaluate(() => document.querySelector('ytd-watch-flexy')?.hasAttribute('theater'));
-  await press('t', 1500);
-  const th1 = await page.evaluate(() => document.querySelector('ytd-watch-flexy')?.hasAttribute('theater'));
+  // YouTube's own size button can take a moment to be there: try again if nothing changed.
+  let th1 = th0;
+  for (let i = 0; i < 3 && th1 === th0; i++) {
+    await press('t', 1500);
+    th1 = await page.evaluate(() => document.querySelector('ytd-watch-flexy')?.hasAttribute('theater'));
+  }
   await press('t', 1500);
   check(th0 !== th1 && embedLoads === loads, 'YouTube: theater mode toggles without reloading the player', `${th0} -> ${th1}, ${embedLoads - loads} reloads`);
   await press('f', 1500);
@@ -218,6 +224,7 @@ if (!only || only === 'yt') {
   let st2 = null;
   for (let i = 0; i < 12; i++) { await sleep(2000); try { st2 = await state(); } catch { st2 = null; } if (st2 && st2.id === next && st2.t > 3) break; }
   check(next && st2 && st2.id === next && st2.s === 1 && !st2.ad, 'YouTube: switching video loads it in our player', JSON.stringify(st2 && { id: st2.id, t: +st2.t.toFixed(1) }));
+  check(st2 && st2.vol === v0 - 10, 'YouTube: volume is remembered on the next video', JSON.stringify(st2 && { vol: st2.vol, was: v0 - 10 }));
   const expectCc = st2 && st2.tracks.some((l) => l.split('-')[0] === 'en') ? 'en' : null;
   check(st2 && (st2.cc || '').split('-')[0] === (expectCc || ''), 'YouTube: captions choice carries to the next video', JSON.stringify(st2 && { cc: st2.cc, tracks: st2.tracks }));
 

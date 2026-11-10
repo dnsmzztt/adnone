@@ -49,8 +49,9 @@ Crea in `dist/`:
 ```bash
 npm run filters   # scarica e converte le liste di filtri aggiornate
 npm run build     # crea dist/<browser>
-PUPPETEER_EXECUTABLE_PATH="<Chrome for Testing>" npm test   # test automatici su Chrome
-npm run test:firefox                                      # test automatici su Firefox (vedi sotto)
+npm test              # test automatici su Chrome (trova da solo Chrome for Testing in ~/.cache/puppeteer)
+npm run test:firefox  # test automatici su Firefox (vedi sotto)
+npm run package       # zip da condividere
 tests/ios-crash-check.sh <udid-simulatore>
 ```
 
@@ -68,6 +69,14 @@ tests/ios-crash-check.sh <udid-simulatore>
   ricarica. Modalità cinema, video successivo/precedente e riproduzione automatica usano i
   pulsanti originali (nascosti) di YouTube; le scorciatoie da tastiera e i timestamp cliccati
   nella pagina vanno al nostro player.
+- **Volume**: il player incorporato lo dimentica a ogni video (ogni video è un nuovo embed). Il
+  nostro player lo ricorda (`ytVolume`, `ytMuted`) e lo passa al video successivo.
+- **Video non incorporabili** (il proprietario vieta l'incorporamento, limiti d'età: per esempio i
+  video NFL): il player incorporato dà errore; il nostro player lo segnala e `yt.js` si fa da parte
+  per quel video, che parte nel player originale di YouTube (lì possono comparire pubblicità).
+- **Cronologia**: il cambio video nel player sostituisce l'indirizzo dell'embed senza creare voci di
+  cronologia; altrimenti il tasto Indietro tornerebbe indietro solo dentro il player. Ogni
+  caricamento ha un numero (`an_n`) e gli stati di un embed precedente vengono scartati.
 - **Sottotitoli**: il player incorporato li accende da solo quando la lingua del video è diversa da
   quella del browser (scegliendo una traccia qualsiasi), anche alla ripresa dopo una pausa. Il bridge
   mantiene invece l'ultima scelta fatta nel nostro player (`ytCaptions`, spenti all'inizio).
