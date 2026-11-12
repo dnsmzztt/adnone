@@ -37,7 +37,13 @@ html.an-embed :is(
   .ytp-bezel-text-wrapper,
   .iv-branding,
   .html5-endscreen,
-  .videowall-endscreen
+  .videowall-endscreen,
+  /* YouTube's newer embed UI: on a seek or pause it shows its own title, channel, avatar, paid
+     promotion note, play button and shade, in a layer of its own next to the player. */
+  .ytPlayerControlsContainerHost,
+  ytm-custom-control,
+  ytm-paid-content-overlay-renderer,
+  embedded-player-video-details
 ) {
   display: none !important;
 }

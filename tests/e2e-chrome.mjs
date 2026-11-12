@@ -277,6 +277,21 @@ if (!only || only === 'yt') {
     for (let i = 0; i < 12; i++) { if (await captionsShown()) ccFlashes++; await sleep(100); }
   }
   check(ccFlashes === 0, 'YouTube: captions stay off after seeking', `${ccFlashes} samples with captions`);
+  // The embed's own UI (title, channel, paid promotion note, play button) must not show over ours
+  // after a seek or while paused: only the video and the captions layer.
+  const embedUi = await embedFrame().evaluate(() => [...document.querySelectorAll('body *')].filter((el) => {
+    if (el.closest('video, .ytp-caption-window-container')) return false;
+    const r = el.getBoundingClientRect();
+    if (r.width < 4 || r.height < 4) return false;
+    const own = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
+    if (!own && el.tagName !== 'IMG') return false;
+    for (let e = el; e; e = e.parentElement) {
+      const cs = getComputedStyle(e);
+      if (cs.display === 'none' || cs.visibility === 'hidden' || +cs.opacity === 0) return false;
+    }
+    return true;
+  }).map((el) => `${el.tagName.toLowerCase()}.${String(el.className).split(' ')[0]}: ${(el.textContent || '').trim().slice(0, 30)}`));
+  check(embedUi.length === 0, "YouTube: the embed's own title and buttons stay hidden after a seek", JSON.stringify(embedUi.slice(0, 5)));
   // Frame by frame with . and , (paused): three frames forward, one back.
   const frameT = () => embedFrame().evaluate(() => document.getElementById('movie_player').getCurrentTime());
   const f0 = await frameT();
