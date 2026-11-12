@@ -109,6 +109,33 @@ if (!only || only === 'ads') {
     } catch (e) { return e.message; }
   });
   check(iconsOk === true, 'toolbar icons load (on/off, black/white)', String(iconsOk));
+  // Popup "Icona nella barra": Automatica follows the theme, Scura/Chiara override it.
+  const picked = await sw.evaluate(async () => {
+    const out = {};
+    for (const dark of [false, true]) for (const color of ['auto', 'dark', 'light']) {
+      await chrome.storage.local.set({ iconColor: color });
+      await new Promise((r) => setTimeout(r, 150));
+      toolbarDark = dark;
+      out[`${dark ? 'darkTheme' : 'lightTheme'}-${color}`] = mark(false)[16].includes('-white-') ? 'white' : 'black';
+    }
+    await chrome.storage.local.set({ iconColor: 'auto' });
+    return out;
+  });
+  const want = { 'lightTheme-auto': 'black', 'lightTheme-dark': 'black', 'lightTheme-light': 'white', 'darkTheme-auto': 'white', 'darkTheme-dark': 'black', 'darkTheme-light': 'white' };
+  check(JSON.stringify(picked) === JSON.stringify(want), 'icon colour chosen in the popup overrides the theme', JSON.stringify(picked));
+  const popup = await browser.newPage();
+  await popup.goto(`chrome-extension://${new URL(swTarget.url()).host}/popup/popup.html`, { waitUntil: 'load' });
+  await popup.click('#iconBtn');
+  await popup.click('#iconList .opt[data-id="dark"]');
+  await sleep(300);
+  const fromPopup = {
+    stored: await sw.evaluate(async () => (await chrome.storage.local.get('iconColor')).iconColor),
+    value: await popup.$eval('#iconValue', (e) => e.textContent),
+    closed: await popup.$eval('#iconList', (e) => e.hidden),
+  };
+  await sw.evaluate(() => chrome.storage.local.set({ iconColor: 'auto' }));
+  await popup.close();
+  check(fromPopup.stored === 'dark' && fromPopup.value === 'Scura' && fromPopup.closed, 'popup saves the icon colour', JSON.stringify(fromPopup));
   await sw.evaluate(() => chrome.storage.local.set({ allowlist: ['localhost'] }));
   await sleep(500);
   await page.reload({ waitUntil: 'load' });

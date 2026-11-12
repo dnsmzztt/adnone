@@ -14,6 +14,7 @@
     ytVolume: null,     // YouTube: the viewer's last volume (0-100), null until they change it
     ytMuted: false,     // YouTube: whether the viewer left the player muted
     allowlist: [],      // sites where blocking is off
+    iconColor: 'auto',  // toolbar icon: 'auto' (follows the theme), 'dark' (for light toolbars) or 'light'
   };
 
   async function getSettings() {

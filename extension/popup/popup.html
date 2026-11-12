@@ -14,6 +14,7 @@
     <symbol id="i-hd" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7.5h9m4 0h3M4 16.5h3m4 0h9"/><circle cx="15" cy="7.5" r="2.2"/><circle cx="9" cy="16.5" r="2.2"/></g></symbol>
     <symbol id="i-shorts" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="3.5" width="10" height="17" rx="2.6"/><path d="M4.5 19.5 19.5 4.5"/></g></symbol>
     <symbol id="i-eye-off" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.6 12s3.4-6.3 9.4-6.3 9.4 6.3 9.4 6.3-3.4 6.3-9.4 6.3S2.6 12 2.6 12z"/><circle cx="12" cy="12" r="2.8"/><path d="M4.5 19.5 19.5 4.5"/></g></symbol>
+    <symbol id="i-contrast" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.6" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 3.4a8.6 8.6 0 0 1 0 17.2z"/></symbol>
     <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M9.5 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.6l4.3 4.3L19 7.2" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   </svg>
@@ -85,6 +86,20 @@
         </div>
         <label class="switch"><input type="checkbox" id="privacy" aria-label="Blocca i tracker"><span class="knob"><svg><use href="#i-check"/></svg></span></label>
       </div>
+    </div>
+
+    <div class="card glass">
+      <div class="card-title">Aspetto</div>
+      <button class="row picker" id="iconBtn" aria-expanded="false" aria-controls="iconList">
+        <svg class="icon"><use href="#i-contrast"/></svg>
+        <div class="text">
+          <div class="label">Icona nella barra</div>
+          <div class="hint" id="iconHint">Segue il tema</div>
+        </div>
+        <span class="value" id="iconValue">Automatica</span>
+        <svg class="chevron"><use href="#i-chevron"/></svg>
+      </button>
+      <div class="options" id="iconList" role="listbox" aria-label="Icona nella barra" hidden></div>
     </div>
   </main>
 

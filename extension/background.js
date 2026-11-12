@@ -48,7 +48,8 @@ if (api.runtime.onStartup) api.runtime.onStartup.addListener(applySettingsQueued
 api.storage.onChanged.addListener((changes, area) => {
   if (area !== 'local') return;
   if ('enabled' in changes || 'privacy' in changes || 'allowlist' in changes) applySettingsQueued();
-  if ('enabled' in changes || 'toolbarDark' in changes) updateIcons();
+  if ('iconColor' in changes) iconColor = changes.iconColor.newValue || 'auto';
+  if ('enabled' in changes || 'toolbarDark' in changes || 'iconColor' in changes) updateIcons();
 });
 applySettingsQueued();
 
@@ -58,14 +59,20 @@ applySettingsQueued();
 // background pages can ask the theme themselves; Chrome's service worker hears it from
 // content/state.js and the popup. The tabs on a site where AdNone is off are reported by
 // content/state.js too.
+// That theme is the one web pages get, which is not always the toolbar's (a light Chrome theme on a
+// dark system): the popup lets the viewer pick the icon colour instead ("iconColor" setting).
 const pageTheme = globalThis.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null;
 let toolbarDark = pageTheme ? pageTheme.matches : false;
+let iconColor = 'auto';
 // Chrome: the theme last heard of is in storage; icons wait for it, so none is drawn in the wrong colour.
-const themeReady = pageTheme ? Promise.resolve()
-  : api.storage.local.get('toolbarDark').then(({ toolbarDark: dark }) => { toolbarDark = !!dark; }, () => {});
+const themeReady = Promise.all([
+  pageTheme ? null : api.storage.local.get('toolbarDark').then(({ toolbarDark: dark }) => { toolbarDark = !!dark; }),
+  getSettings().then((s) => { iconColor = s.iconColor; }),
+]).catch(() => {});
 
 function mark(off) {
-  const name = `icons/toolbar-${off ? 'off' : 'on'}-${toolbarDark ? 'white' : 'black'}`;
+  const light = iconColor === 'auto' ? toolbarDark : iconColor === 'light';
+  const name = `icons/toolbar-${off ? 'off' : 'on'}-${light ? 'white' : 'black'}`;
   return { 16: `${name}-16.png`, 32: `${name}-32.png` };
 }
 const setIcon = (details) => Promise.resolve(api.action.setIcon(details)).catch(() => {});
