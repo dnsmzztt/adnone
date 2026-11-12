@@ -35,6 +35,14 @@ poi in chrome://extensions premi la freccia circolare sulla scheda di AdNone.
 
 function zip(cwd, out, entries) {
   fs.rmSync(out, { force: true });
+  if (process.platform === 'win32') {
+    // Windows has no zip command: its bundled bsdtar writes zip files with -a.
+    const tar = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe');
+    // '.' would prefix every entry with './': list the folder's contents instead.
+    const items = entries.flatMap((e) => (e === '.' ? fs.readdirSync(cwd) : [e]));
+    execFileSync(tar, ['-a', '-c', '-f', out, '--exclude', '.DS_Store', ...items], { cwd });
+    return;
+  }
   execFileSync('zip', ['-q', '-r', '-X', out, ...entries, '-x', '*.DS_Store'], { cwd });
 }
 

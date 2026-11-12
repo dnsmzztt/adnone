@@ -72,7 +72,7 @@ const targets = process.argv.slice(2).length ? process.argv.slice(2) : ['chrome'
 for (const target of targets) {
   const out = path.join(ROOT, 'dist', target);
   fs.rmSync(out, { recursive: true, force: true });
-  fs.cpSync(SRC, out, { recursive: true, filter: (p) => !p.endsWith('.DS_Store') && !p.endsWith('rules/meta.json') });
+  fs.cpSync(SRC, out, { recursive: true, filter: (p) => !p.endsWith('.DS_Store') && !p.replaceAll('\\', '/').endsWith('rules/meta.json') });
   fs.writeFileSync(path.join(out, 'manifest.json'), JSON.stringify(manifestFor(target), null, 2));
   if (target === 'safari') makeSafariSafe(path.join(out, 'rules'));
   console.log(`built dist/${target}`);
