@@ -206,9 +206,13 @@ html.an-embed.an-cc-off .ytp-caption-window-container {
     setCaption(p, want);
   }
 
-  function errorText() {
+  // The embed cannot play the video (embedding not allowed, age limit...). The older embed shows a
+  // .ytp-error box; the newer one shows its own error screen and only its video data says so
+  // (errorCode, for example 'auth' when the owner does not allow embedding).
+  function errorText(data) {
     const e = document.querySelector('.ytp-error');
-    return e && e.offsetParent ? (e.innerText || '').trim().slice(0, 200) : '';
+    if (e && e.offsetParent) return (e.innerText || '').trim().slice(0, 200) || 'error';
+    return data.errorCode ? `error: ${data.errorCode}` : '';
   }
 
   function state(p) {
@@ -238,7 +242,7 @@ html.an-embed.an-cc-off .ytp-caption-window-container {
       levels: levels.map((q) => ({ q, label: label(q) })),
       tracks: captionTracks(p),
       cc: currentCaption(p),
-      error: errorText(),
+      error: errorText(data),
     };
   }
 
