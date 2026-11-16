@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="it">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -28,10 +28,10 @@
     </svg>
     <div class="brand">
       <h1>AdNone</h1>
-      <div class="status" id="status">Protezione attiva</div>
+      <div class="status" id="status">Protection on</div>
     </div>
-    <label class="power glass" title="Accendi o spegni AdNone">
-      <input type="checkbox" id="enabled" aria-label="Protezione attiva">
+    <label class="power glass" title="Turn AdNone on or off">
+      <input type="checkbox" id="enabled" aria-label="Protection on">
       <svg><use href="#i-power"/></svg>
     </label>
   </header>
@@ -41,12 +41,12 @@
       <div class="row">
         <svg class="icon"><use href="#i-globe"/></svg>
         <div class="text">
-          <div class="label">Blocca su questo sito</div>
+          <div class="label">Block on this site</div>
           <div class="hint" id="host"></div>
         </div>
-        <label class="switch"><input type="checkbox" id="siteOn" aria-label="Blocca su questo sito"><span class="knob"><svg><use href="#i-check"/></svg></span></label>
+        <label class="switch"><input type="checkbox" id="siteOn" aria-label="Block on this site"><span class="knob"><svg><use href="#i-check"/></svg></span></label>
       </div>
-      <div class="note" id="reloadHint" hidden>La pagina si ricarica per applicare la modifica.</div>
+      <div class="note" id="reloadHint" hidden>The page reloads to apply the change.</div>
     </div>
 
     <div class="card glass needs-on">
@@ -54,25 +54,25 @@
       <div class="row">
         <svg class="icon"><use href="#i-play"/></svg>
         <div class="text">
-          <div class="label">Senza pubblicità</div>
-          <div class="hint">Video nel player AdNone</div>
+          <div class="label">Ad-free videos</div>
+          <div class="hint">Plays in the AdNone player</div>
         </div>
-        <label class="switch"><input type="checkbox" id="ytPlayer" aria-label="YouTube senza pubblicità"><span class="knob"><svg><use href="#i-check"/></svg></span></label>
+        <label class="switch"><input type="checkbox" id="ytPlayer" aria-label="Ad-free YouTube videos"><span class="knob"><svg><use href="#i-check"/></svg></span></label>
       </div>
       <button class="row picker" id="qualityBtn" aria-expanded="false" aria-controls="qualityList">
         <svg class="icon"><use href="#i-hd"/></svg>
         <div class="text">
-          <div class="label">Qualità video</div>
-          <div class="hint" id="qualityHint">La sceglie YouTube</div>
+          <div class="label">Video quality</div>
+          <div class="hint" id="qualityHint">YouTube decides</div>
         </div>
-        <span class="value" id="qualityValue">Automatica</span>
+        <span class="value" id="qualityValue">Auto</span>
         <svg class="chevron"><use href="#i-chevron"/></svg>
       </button>
-      <div class="options" id="qualityList" role="listbox" aria-label="Qualità video" hidden></div>
+      <div class="options" id="qualityList" role="listbox" aria-label="Video quality" hidden></div>
       <div class="row">
         <svg class="icon"><use href="#i-shorts"/></svg>
-        <div class="text"><div class="label">Nascondi gli Shorts</div></div>
-        <label class="switch"><input type="checkbox" id="hideShorts" aria-label="Nascondi gli Shorts"><span class="knob"><svg><use href="#i-check"/></svg></span></label>
+        <div class="text"><div class="label">Hide Shorts</div></div>
+        <label class="switch"><input type="checkbox" id="hideShorts" aria-label="Hide Shorts"><span class="knob"><svg><use href="#i-check"/></svg></span></label>
       </div>
     </div>
 
@@ -81,29 +81,29 @@
       <div class="row">
         <svg class="icon"><use href="#i-eye-off"/></svg>
         <div class="text">
-          <div class="label">Blocca i tracker</div>
-          <div class="hint">Statistiche e profilazione</div>
+          <div class="label">Block trackers</div>
+          <div class="hint">Analytics and profiling</div>
         </div>
-        <label class="switch"><input type="checkbox" id="privacy" aria-label="Blocca i tracker"><span class="knob"><svg><use href="#i-check"/></svg></span></label>
+        <label class="switch"><input type="checkbox" id="privacy" aria-label="Block trackers"><span class="knob"><svg><use href="#i-check"/></svg></span></label>
       </div>
     </div>
 
     <div class="card glass">
-      <div class="card-title">Aspetto</div>
+      <div class="card-title">Appearance</div>
       <button class="row picker" id="iconBtn" aria-expanded="false" aria-controls="iconList">
         <svg class="icon"><use href="#i-contrast"/></svg>
         <div class="text">
-          <div class="label">Icona nella barra</div>
-          <div class="hint" id="iconHint">Segue il tema</div>
+          <div class="label">Toolbar icon</div>
+          <div class="hint" id="iconHint">Follows the theme</div>
         </div>
-        <span class="value" id="iconValue">Automatica</span>
+        <span class="value" id="iconValue">Auto</span>
         <svg class="chevron"><use href="#i-chevron"/></svg>
       </button>
-      <div class="options" id="iconList" role="listbox" aria-label="Icona nella barra" hidden></div>
+      <div class="options" id="iconList" role="listbox" aria-label="Toolbar icon" hidden></div>
     </div>
   </main>
 
-  <footer>Filtri EasyList · EasyList Italy · EasyPrivacy</footer>
+  <footer>EasyList · EasyList Italy · EasyPrivacy filters</footer>
   <script src="../common.js"></script>
   <script src="popup.js"></script>
 </body>

@@ -31,6 +31,25 @@ Crea in `dist/`:
 - `AdNone-firefox-<versione>.zip`: da caricare su addons.mozilla.org come estensione "non elencata"
   per farla firmare; Mozilla restituisce un `.xpi` installabile con un clic in Firefox.
 
+## Scheda per il Chrome Web Store
+
+```bash
+npm run store
+```
+
+Rigenera in `store/` le immagini della scheda a partire da schermate vere di AdNone: cinque
+schermate 1280×800, il riquadro 440×280 e quello largo 1400×560. Servono Chrome for Testing e la
+connessione (il player viene ripreso su YouTube).
+
+- `store/listing.md`: titolo, riga breve, descrizione e risposte della scheda privacy, in inglese.
+- `store/preview.html`: anteprima della scheda con testi e immagini (va aperta da un server locale,
+  per esempio `python3 -m http.server 8770` e poi `http://localhost:8770/store/preview.html`).
+- `store/images.html`: l'impaginazione delle immagini; `store/raw/`: le schermate di partenza.
+- `store/demo-site.html`: sito di notizie inventato per l'immagine "prima / dopo". I suoi spazi
+  pubblicitari sono del tipo che hanno i siti veri, quindi li tolgono i filtri di AdNone.
+- Il video delle schermate è Big Buck Bunny (Blender Foundation, Creative Commons Attribution); per
+  usarne un altro: `node scripts/store-shots.mjs --video=<id> --at=<secondi>`.
+
 ## Struttura
 
 | Percorso | Cosa contiene |
@@ -42,6 +61,7 @@ Crea in `dist/`:
 | `scripts/build-filters.mjs` | Converte EasyList & co. in regole del browser (`npm run filters`) |
 | `scripts/build.mjs` | Crea le versioni per Chrome, Firefox e Safari |
 | `safari/AdNone/` | Progetto Xcode (app iPhone/Mac che contiene l'estensione Safari) |
+| `store/` | Testi e immagini della scheda per il Chrome Web Store |
 | `tests/` | Test automatici (Chrome) e controllo crash su simulatore iOS |
 
 ## Comandi
@@ -52,6 +72,7 @@ npm run build     # crea dist/<browser>
 npm test              # test automatici su Chrome (trova da solo Chrome for Testing in ~/.cache/puppeteer)
 npm run test:firefox  # test automatici su Firefox (vedi sotto)
 npm run package       # zip da condividere
+npm run store         # immagini della scheda per lo store
 tests/ios-crash-check.sh <udid-simulatore>
 ```
 
@@ -64,6 +85,11 @@ tests/ios-crash-check.sh <udid-simulatore>
   incorporato gira `youtube/bridge.js` (`world: MAIN`, solo Chrome/Firefox): riporta lo stato e
   esegue i comandi con i metodi interni del player, compresa la qualità forzata dal popup (il
   player incorporato ignora `vq=`). Senza bridge (Safari) si torna ai comandi del player incorporato.
+- **Lingua**: l'interfaccia (popup e player) è in inglese.
+- **Interfaccia del player incorporato**: `bridge.js` la nasconde tutta, compreso il livello nuovo
+  (`.ytPlayerControlsContainerHost`: titolo, pulsante centrale, "More videos", logo) che compare dopo
+  ogni salto anche con `controls=0`. Con quel livello sparisce anche la rotellina di caricamento di
+  YouTube, quindi il nostro player disegna la sua quando il video è in attesa di dati.
 - **Pagina di YouTube** (`youtube/yt.js`): il nostro player sta in `<body>` e segue la posizione di
   `#movie_player`, perché YouTube sposta il suo player nella pagina e spostare un iframe lo
   ricarica. Modalità cinema, video successivo/precedente e riproduzione automatica usano i

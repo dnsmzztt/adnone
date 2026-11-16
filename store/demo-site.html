@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Daily Sample</title>
+<!-- A made-up news site for the store's "before / with AdNone" image. Its ad slots are the kind real
+     sites have (AdSense <ins> elements, a classic ad box id, Google's ad scripts), so AdNone's own
+     filters remove them; the "ads" inside are drawn here, so no real brand appears in the image. -->
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.5 Georgia, "Times New Roman", serif; color: #1b1b1d; background: #fff; }
+  .wrap { max-width: 720px; margin: 0 auto; padding: 0 20px; }
+  header { border-bottom: 1px solid #1b1b1d; padding: 14px 0 10px; text-align: center; }
+  header .name { font: 700 30px/1 Georgia, serif; letter-spacing: -0.02em; }
+  header nav { margin-top: 10px; font: 600 11px/1 -apple-system, "Helvetica Neue", Arial, sans-serif; letter-spacing: 0.08em; text-transform: uppercase; color: #55555a; display: flex; gap: 18px; justify-content: center; }
+  .cols { display: grid; grid-template-columns: 1fr 200px; gap: 24px; margin-top: 18px; }
+  h1 { font: 700 27px/1.15 Georgia, serif; letter-spacing: -0.015em; margin: 0 0 8px; }
+  .by { font: 12px/1 -apple-system, "Helvetica Neue", Arial, sans-serif; color: #77777c; margin-bottom: 12px; }
+  .photo { height: 190px; border-radius: 4px; background: linear-gradient(160deg, #c9d3dc 0%, #8fa3b3 55%, #5d7284 100%); position: relative; overflow: hidden; margin-bottom: 12px; }
+  .photo::before { content: ""; position: absolute; left: -10%; right: -10%; bottom: -60px; height: 150px; background: #3f5263; border-radius: 50% 50% 0 0; }
+  .photo::after { content: ""; position: absolute; right: 70px; top: 34px; width: 44px; height: 44px; border-radius: 50%; background: #f1f4f6; opacity: 0.9; }
+  p { margin: 0 0 12px; }
+  aside h2 { font: 700 11px/1 -apple-system, "Helvetica Neue", Arial, sans-serif; letter-spacing: 0.08em; text-transform: uppercase; margin: 0 0 10px; padding-bottom: 8px; border-bottom: 1px solid #d9d9de; }
+  aside .item { font: 600 14px/1.3 Georgia, serif; padding: 0 0 10px; margin-bottom: 10px; border-bottom: 1px solid #ececf0; }
+
+  /* The ad slots. Loud on purpose: they are the only colour on the page. */
+  .ad { display: block; text-decoration: none; position: relative; overflow: hidden; font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; color: #fff; }
+  .ad .tag { position: absolute; top: 4px; right: 6px; font: 600 9px/1 -apple-system, Arial, sans-serif; letter-spacing: 0.06em; text-transform: uppercase; opacity: 0.8; }
+  .ad b { display: block; font-weight: 800; letter-spacing: -0.02em; }
+  .ad .cta { display: inline-block; background: #fff; border-radius: 999px; font-weight: 700; }
+  .leader { height: 92px; margin: 14px 0 0; background: linear-gradient(100deg, #ff3d2e, #ff9f0a); display: flex; align-items: center; justify-content: space-between; padding: 0 22px; }
+  .leader b { font-size: 26px; }
+  .leader span.s { font-size: 13px; opacity: 0.95; }
+  .leader .cta { color: #ff3d2e; font-size: 13px; padding: 8px 16px; }
+  .box { height: 250px; margin-bottom: 18px; background: linear-gradient(170deg, #6a2cff, #e5179b); padding: 22px 16px; text-align: center; }
+  .box b { font-size: 25px; line-height: 1.05; margin: 26px 0 10px; }
+  .box span.s { display: block; font-size: 12px; margin-bottom: 18px; }
+  .box .cta { color: #6a2cff; font-size: 12px; padding: 7px 14px; }
+  .inline { height: 108px; margin: 4px 0 14px; background: linear-gradient(100deg, #00a86b, #c8e000); display: flex; align-items: center; gap: 16px; padding: 0 18px; }
+  .inline b { font-size: 20px; }
+  .inline span.s { font-size: 12px; }
+  .inline .cta { color: #00804f; font-size: 12px; padding: 7px 14px; margin-left: auto; white-space: nowrap; }
+  .sticky { position: fixed; left: 0; right: 0; bottom: 0; height: 64px; background: #ffd60a; color: #1b1b1d; display: flex; align-items: center; justify-content: center; gap: 18px; box-shadow: 0 -6px 20px rgb(0 0 0 / 0.18); }
+  .sticky b { font-size: 18px; }
+  .sticky .cta { background: #1b1b1d; color: #ffd60a; font-size: 12px; padding: 8px 16px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="name">The Daily Sample</div>
+    <nav><span>World</span><span>Science</span><span>Culture</span><span>Travel</span><span>Opinion</span></nav>
+  </header>
+
+  <ins class="adsbygoogle ad leader" data-ad-client="ca-pub-0000000000000000">
+    <span class="tag">Ad</span>
+    <span><b>MEGA SALE −70%</b><span class="s">Today only. Everything must go!</span></span>
+    <span class="cta">Shop now</span>
+  </ins>
+
+  <div class="cols">
+    <main>
+      <h1>The quiet valley where the night sky is still dark</h1>
+      <div class="by">By a sample author · 6 min read</div>
+      <div class="photo"></div>
+      <p>Far from the nearest town, the road narrows to a single lane and then to gravel. By the time it ends, the only light left is the one overhead, and there is a great deal of it.</p>
+      <ins class="adsbygoogle ad inline" data-ad-client="ca-pub-0000000000000000">
+        <span class="tag">Ad</span>
+        <span><b>Lose weight fast?</b><br><span class="s">One weird trick. Click to find out.</span></span>
+        <span class="cta">Learn more</span>
+      </ins>
+      <p>People come here for one reason. On a clear night the valley shows what most of us have stopped expecting to see: a sky crowded edge to edge, bright enough to walk by.</p>
+      <p>The families who live here have kept it that way on purpose, lamp by lamp, for three generations. They would like the rest of us to notice what it took.</p>
+      <p>What follows is a week spent with them, and a few things they would like visitors to know before making the drive.</p>
+    </main>
+    <aside>
+      <div id="AD_300" class="ad box">
+        <span class="tag">Ad</span>
+        <b>You WON a new phone!</b>
+        <span class="s">Claim your prize in 2 minutes</span>
+        <span class="cta">Claim now</span>
+      </div>
+      <h2>Most read</h2>
+      <div class="item">A slow train across three borders</div>
+      <div class="item">Why libraries are busy again</div>
+      <div class="item">The bakery that opens at midnight</div>
+      <div class="item">Notes from a very small island</div>
+    </aside>
+  </div>
+</div>
+
+<ins class="adsbygoogle ad sticky" data-ad-client="ca-pub-0000000000000000">
+  <b>Download the game everyone is playing</b>
+  <span class="cta">Install</span>
+</ins>
+
+<script src="https://securepubads.g.doubleclick.net/tag/js/gpt.js"></script>
+<script src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js"></script>
+<script src="https://www.googletagmanager.com/gtag/js?id=G-TEST"></script>
+</body>
+</html>

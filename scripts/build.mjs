@@ -17,7 +17,7 @@ function manifestFor(target) {
     manifest_version: 3,
     name: 'AdNone',
     version: pkg.version,
-    description: 'Blocca pubblicità e tracker su tutti i siti. YouTube senza pubblicità.',
+    description: 'Ad-free YouTube videos, and every site cleared of ads and trackers.',
     icons,
     action: { default_popup: 'popup/popup.html', default_icon: icons, default_title: 'AdNone' },
     permissions: ['declarativeNetRequest', 'storage', 'activeTab'],
@@ -58,7 +58,7 @@ function manifestFor(target) {
   } else if (target === 'firefox') {
     m.background = { scripts: ['common.js', 'background.js'] };
     m.browser_specific_settings = {
-      gecko: { id: 'adnone@tokiostudio.it', strict_min_version: '128.0' },
+      gecko: { id: 'adnone@denismazzotti', strict_min_version: '128.0' },
       gecko_android: { strict_min_version: '128.0' },
     };
   } else if (target === 'safari') {

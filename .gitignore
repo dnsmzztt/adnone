@@ -4,3 +4,4 @@ filters-src/
 .DS_Store
 safari/build/
 tests/out-*.png
+store/raw/

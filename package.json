@@ -8,7 +8,8 @@
     "filters": "node scripts/build-filters.mjs --download",
     "build": "node scripts/build.mjs",
     "icons": "node scripts/render-icons.mjs",
-    "package": "npm run build && node scripts/package.mjs"
+    "package": "npm run build && node scripts/package.mjs",
+    "store": "npm run build && node scripts/store-shots.mjs && node scripts/store-images.mjs"
   },
   "keywords": [],
   "author": "",

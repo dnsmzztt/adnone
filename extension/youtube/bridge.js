@@ -39,7 +39,8 @@ html.an-embed :is(
   .html5-endscreen,
   .videowall-endscreen,
   /* YouTube's newer embed UI: on a seek or pause it shows its own title, channel, avatar, paid
-     promotion note, play button and shade, in a layer of its own next to the player. */
+     promotion note, play button and shade, in a layer of its own next to the player. Its buffering
+     spinner goes with it; the player's own spinner replaces it. */
   .ytPlayerControlsContainerHost,
   ytm-custom-control,
   ytm-paid-content-overlay-renderer,

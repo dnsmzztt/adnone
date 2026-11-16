@@ -47,7 +47,7 @@ const browser = await puppeteer.launch({
   defaultViewport: { width: 1400, height: 900 },
 });
 const addonId = await browser.installExtension(EXT);
-check(addonId === 'adnone@tokiostudio.it', 'add-on installs', addonId);
+check(addonId === 'adnone@denismazzotti', 'add-on installs', addonId);
 
 // 1. Local test page: network + cosmetic
 if (!only || only === 'ads') {
@@ -196,7 +196,7 @@ if (!only || only === 'yt') {
   if (!ccOn) console.log('      focus before c:', focus, 'state:', JSON.stringify(await state()));
   check(ccOn === 'en', 'YouTube: c turns captions on (no Italian track: English)', ccOn);
 
-  // Quality from our settings menu (⚙ → Qualità → a level), clicked with the mouse. Firefox does
+  // Quality from our settings menu (⚙ → Quality → a level), clicked with the mouse. Firefox does
   // not let the test open the popup; the popup's forced quality is covered by the Chrome test.
   const levels = (await state()).levels.filter((l) => l !== 'auto');
   const target = levels.includes('large') ? 'large' : levels[levels.length - 1];
@@ -208,7 +208,7 @@ if (!only || only === 'yt') {
   await sleep(500);
   await page.mouse.click(right - 128, bottom - 42); // ⚙ (3rd button from the right)
   await sleep(600);
-  await page.mouse.click(right - 112, bottom - 133); // last row of the menu: Qualità
+  await page.mouse.click(right - 112, bottom - 133); // last row of the menu: Quality
   await sleep(600);
   await page.mouse.click(right - 112, bottom - 133 - (levels.length - levels.indexOf(target)) * 38);
   let q = null;

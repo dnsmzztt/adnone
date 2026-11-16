@@ -355,6 +355,25 @@ kbd {
   font-variant-numeric: tabular-nums;
 }
 .bezel.textonly .bezel-icon { display: none; }
+/* Buffering: the embed's own spinner is hidden with the rest of its UI. Shown after a moment, so a
+   quick seek does not flash it. */
+.spinner {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 44px;
+  height: 44px;
+  margin: -22px 0 0 -22px;
+  border-radius: 50%;
+  border: 3px solid rgb(255 255 255 / 0.25);
+  border-top-color: #fff;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s;
+  animation: spin 0.8s linear infinite paused;
+}
+#ui.buffering .spinner { opacity: 1; transition-delay: 0.4s; animation-play-state: running; }
+@keyframes spin { to { transform: rotate(360deg); } }
 @keyframes bezel {
   0% { opacity: 0; transform: translate(-50%, -50%) scale(0.85); }
   25% { opacity: 1; transform: translate(-50%, -50%) scale(1); }

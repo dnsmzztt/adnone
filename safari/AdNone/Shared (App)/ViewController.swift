@@ -2,7 +2,7 @@
 //  ViewController.swift
 //  Shared (App)
 //
-//  Created by tokio on 09/11/2026.
+//  Created by Denis Mazzotti on 09/11/2026.
 //
 
 import WebKit
@@ -16,7 +16,7 @@ import SafariServices
 typealias PlatformViewController = NSViewController
 #endif
 
-let extensionBundleIdentifier = "it.tokiostudio.adnone.Extension"
+let extensionBundleIdentifier = "com.denismazzotti.adnone.Extension"
 
 class ViewController: PlatformViewController, WKNavigationDelegate, WKScriptMessageHandler {
 

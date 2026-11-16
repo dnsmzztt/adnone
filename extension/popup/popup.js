@@ -16,10 +16,10 @@
     $(key).addEventListener('change', () => save({ [key]: $(key).checked }));
   }
 
-  // Video quality: one choice, "Automatica" (YouTube decides) or a forced quality.
+  // Video quality: one choice, "Auto" (YouTube decides) or a forced quality.
   const QUALITIES = [
-    { id: 'auto', label: 'Automatica', sub: 'la sceglie YouTube' },
-    { id: 'max', label: 'Massima', sub: 'la più alta del video' },
+    { id: 'auto', label: 'Auto', sub: 'YouTube decides' },
+    { id: 'max', label: 'Highest', sub: "the video's best" },
     { id: 'hd2160', label: '2160p', sub: '4K' },
     { id: 'hd1440', label: '1440p' },
     { id: 'hd1080', label: '1080p' },
@@ -29,13 +29,13 @@
   ];
   const currentQuality = () => (settings.ytForceQuality ? settings.ytQuality : 'auto');
 
-  // Toolbar icon colour. Chrome does not tell extensions the colour of its toolbar, so "Automatica"
+  // Toolbar icon colour. Chrome does not tell extensions the colour of its toolbar, so "Auto"
   // goes by the theme web pages are given, which can differ from the toolbar's (for example a light
   // Chrome theme on a dark system): the viewer can then pick the colour themselves.
   const ICON_COLORS = [
-    { id: 'auto', label: 'Automatica', sub: 'segue il tema', hint: 'Segue il tema' },
-    { id: 'dark', label: 'Scura', sub: 'per barre chiare', hint: 'Per barre chiare' },
-    { id: 'light', label: 'Chiara', sub: 'per barre scure', hint: 'Per barre scure' },
+    { id: 'auto', label: 'Auto', sub: 'follows the theme', hint: 'Follows the theme' },
+    { id: 'dark', label: 'Dark', sub: 'for light toolbars', hint: 'For light toolbars' },
+    { id: 'light', label: 'Light', sub: 'for dark toolbars', hint: 'For dark toolbars' },
   ];
 
   // A row that opens a list of choices (one of them selected) below it.
@@ -103,10 +103,10 @@
 
   function render() {
     document.body.classList.toggle('off', !settings.enabled);
-    $('status').textContent = settings.enabled ? 'Protezione attiva' : 'In pausa';
+    $('status').textContent = settings.enabled ? 'Protection on' : 'Paused';
     const q = QUALITIES.find((x) => x.id === currentQuality()) || QUALITIES[0];
     $('qualityValue').textContent = q.label;
-    $('qualityHint').textContent = q.id === 'auto' ? 'La sceglie YouTube' : 'Forzata su tutti i video';
+    $('qualityHint').textContent = q.id === 'auto' ? 'YouTube decides' : 'Forced on every video';
     quality.select(q.id);
     $('qualityBtn').disabled = !settings.ytPlayer;
     if (!settings.ytPlayer) quality.open(false);

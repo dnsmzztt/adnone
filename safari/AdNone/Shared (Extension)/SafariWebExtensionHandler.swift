@@ -2,7 +2,7 @@
 //  SafariWebExtensionHandler.swift
 //  Shared (Extension)
 //
-//  Created by tokio on 09/11/2026.
+//  Created by Denis Mazzotti on 09/11/2026.
 //
 
 import SafariServices

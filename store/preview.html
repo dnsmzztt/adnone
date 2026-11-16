@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AdNone listing preview</title>
+<!-- How the store listing reads with the texts of listing.md and the images of this folder.
+     A neutral layout, not a copy of the store's page: it is here to judge texts and images. -->
+<style>
+  :root {
+    --bg: #ffffff; --fg: #111113; --muted: #5f6066; --line: #e4e4e9; --soft: #f4f4f7; --ink: #0b0b0c;
+    --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Helvetica Neue", Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.55 var(--font); -webkit-font-smoothing: antialiased; }
+  .note { background: var(--soft); border-bottom: 1px solid var(--line); color: var(--muted); font-size: 13px; padding: 9px 16px; text-align: center; }
+  .page { max-width: 1080px; margin: 0 auto; padding: 32px 24px 80px; }
+
+  .head { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
+  .head img { width: 72px; height: 72px; flex: none; }
+  .head .t { flex: 1; min-width: 260px; }
+  h1 { margin: 0; font-size: 30px; line-height: 1.15; letter-spacing: -0.025em; font-weight: 700; text-wrap: balance; }
+  .meta { margin-top: 6px; color: var(--muted); font-size: 14px; display: flex; gap: 8px 14px; flex-wrap: wrap; }
+  .meta b { color: var(--fg); font-weight: 600; }
+  .add { flex: none; border: 0; border-radius: 999px; background: var(--ink); color: #fff; font: 600 15px/1 var(--font); padding: 14px 26px; cursor: default; }
+  .summary { margin: 22px 0 0; font-size: 18px; line-height: 1.45; color: #2a2a2e; max-width: 760px; letter-spacing: -0.01em; }
+
+  .gallery { margin-top: 28px; }
+  .stage { position: relative; border-radius: 14px; overflow: hidden; background: #0b0b0c; aspect-ratio: 1280 / 800; border: 1px solid var(--line); }
+  .stage img { display: block; width: 100%; height: 100%; }
+  .nav { position: absolute; top: 50%; transform: translateY(-50%); width: 44px; height: 44px; border-radius: 50%; border: 1px solid rgb(255 255 255 / 0.25); background: rgb(20 20 22 / 0.6); backdrop-filter: blur(12px); color: #fff; cursor: pointer; display: grid; place-items: center; }
+  .nav:hover { background: rgb(40 40 44 / 0.8); }
+  .nav.prev { left: 14px; } .nav.next { right: 14px; }
+  .nav svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+  .thumbs { margin-top: 12px; display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+  .thumbs button { padding: 0; border: 2px solid transparent; border-radius: 9px; overflow: hidden; background: none; cursor: pointer; aspect-ratio: 1280 / 800; opacity: 0.6; transition: opacity 0.15s; }
+  .thumbs button:hover { opacity: 0.9; }
+  .thumbs button[aria-current="true"] { border-color: var(--ink); opacity: 1; }
+  .thumbs img { display: block; width: 100%; height: 100%; }
+
+  .cols { margin-top: 40px; display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 48px; }
+  h2 { margin: 0 0 14px; font-size: 20px; letter-spacing: -0.02em; }
+  .desc { max-width: 680px; }
+  .desc p { margin: 0 0 14px; }
+  .desc h3 { margin: 24px 0 6px; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); font-weight: 650; }
+  .desc ul { margin: 0 0 14px; padding-left: 20px; }
+  .desc .fine { color: var(--muted); font-size: 13px; margin-top: 24px; }
+  dl { margin: 0; border: 1px solid var(--line); border-radius: 14px; padding: 6px 18px; }
+  dl div { padding: 12px 0; border-bottom: 1px solid var(--line); }
+  dl div:last-child { border-bottom: 0; }
+  dt { font-size: 12px; color: var(--muted); }
+  dd { margin: 2px 0 0; font-weight: 600; }
+
+  .extras { margin-top: 56px; padding-top: 32px; border-top: 1px solid var(--line); }
+  .extras p { color: var(--muted); margin: 0 0 16px; max-width: 680px; }
+  .extras .row { display: flex; gap: 20px; flex-wrap: wrap; align-items: flex-start; }
+  .extras figure { margin: 0; }
+  .extras img { display: block; max-width: 100%; height: auto; border-radius: 10px; border: 1px solid var(--line); }
+  .extras figcaption { font-size: 13px; color: var(--muted); margin-top: 6px; }
+
+  @media (max-width: 800px) {
+    .cols { grid-template-columns: 1fr; gap: 32px; }
+    .page { padding: 24px 16px 64px; }
+    h1 { font-size: 25px; }
+  }
+</style>
+</head>
+<body>
+<div class="note">Preview of AdNone's store listing, with the draft texts and images. Not the real store page.</div>
+<div class="page">
+  <div class="head">
+    <img src="../extension/icons/icon-256.png" alt="">
+    <div class="t">
+      <h1>AdNone – Adblock for YouTube and every site</h1>
+      <div class="meta"><span>Extension</span><span>Privacy &amp; Security</span><span><b>Free for 7 days</b>, then €5 a year</span></div>
+    </div>
+    <button class="add" type="button">Add to Chrome</button>
+  </div>
+  <p class="summary">Ad-free YouTube videos and a web without ads or trackers. Free for 7 days, then €5 a year.</p>
+
+  <div class="gallery">
+    <div class="stage">
+      <img id="main" src="screenshot-1.png" alt="Screenshot 1 of 5">
+      <button class="nav prev" type="button" aria-label="Previous screenshot"><svg viewBox="0 0 24 24"><path d="M14.5 6l-6 6 6 6"/></svg></button>
+      <button class="nav next" type="button" aria-label="Next screenshot"><svg viewBox="0 0 24 24"><path d="M9.5 6l6 6-6 6"/></svg></button>
+    </div>
+    <div class="thumbs" id="thumbs"></div>
+  </div>
+
+  <div class="cols">
+    <section class="desc">
+      <h2>Overview</h2>
+      <p><strong>YouTube without the ads. And the rest of the web too.</strong></p>
+      <p>AdNone plays YouTube videos in a clean player, with no ads before or during the video, and blocks ads and trackers on every other site.</p>
+      <h3>On YouTube</h3>
+      <ul>
+        <li>No ads in videos</li>
+        <li>A fixed quality of your choice, up to 4K</li>
+        <li>The keyboard shortcuts you know from YouTube, plus frame-by-frame stepping</li>
+        <li>Volume and subtitles stay the way you left them</li>
+        <li>Shorts hidden, if you like</li>
+      </ul>
+      <h3>Everywhere else</h3>
+      <ul>
+        <li>Ads and trackers blocked with the EasyList, EasyList Italy and EasyPrivacy filter lists</li>
+        <li>One click to pause AdNone on a site</li>
+      </ul>
+      <h3>Privacy</h3>
+      <p>No account, no tracking. Blocking happens in your browser. The only thing AdNone ever sends is your licence key, to check that it is valid.</p>
+      <h3>Price</h3>
+      <p>Free for 7 days, then €5 a year. Without an active licence AdNone blocks nothing.</p>
+      <h3>Good to know</h3>
+      <p>AdNone works on desktop. A few videos whose owners do not allow embedding play in YouTube's own player.</p>
+      <p class="fine">AdNone is not affiliated with YouTube or Google. Filter lists: EasyList, EasyList Italy, EasyPrivacy (GPLv3 / CC BY-SA 3.0).</p>
+    </section>
+    <aside>
+      <h2>Details</h2>
+      <dl>
+        <div><dt>Version</dt><dd>0.2.0</dd></div>
+        <div><dt>Language</dt><dd>English</dd></div>
+        <div><dt>Category</dt><dd>Privacy &amp; Security</dd></div>
+        <div><dt>Price</dt><dd>€5 a year, 7-day free trial</dd></div>
+        <div><dt>Data collected</dt><dd>None</dd></div>
+      </dl>
+    </aside>
+  </div>
+
+  <section class="extras">
+    <h2>Promo images</h2>
+    <p>The store also asks for a small tile, shown in search results and category pages, and optionally a wide one for featured spots.</p>
+    <div class="row">
+      <figure><img src="tile-440x280.png" width="440" height="280" alt="Small promo tile"><figcaption>Small tile, 440×280</figcaption></figure>
+      <figure><img src="marquee-1400x560.png" width="560" height="224" alt="Marquee promo tile"><figcaption>Marquee, 1400×560</figcaption></figure>
+    </div>
+  </section>
+</div>
+<script>
+  const main = document.getElementById('main');
+  const thumbs = document.getElementById('thumbs');
+  let current = 1;
+  function show(n) {
+    current = ((n - 1 + 5) % 5) + 1;
+    main.src = `screenshot-${current}.png`;
+    main.alt = `Screenshot ${current} of 5`;
+    for (const b of thumbs.children) b.setAttribute('aria-current', String(Number(b.dataset.n) === current));
+  }
+  for (let n = 1; n <= 5; n++) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.n = n;
+    b.setAttribute('aria-label', `Screenshot ${n}`);
+    const img = document.createElement('img');
+    img.src = `screenshot-${n}.png`;
+    img.alt = '';
+    b.appendChild(img);
+    b.addEventListener('click', () => show(n));
+    thumbs.appendChild(b);
+  }
+  document.querySelector('.prev').addEventListener('click', () => show(current - 1));
+  document.querySelector('.next').addEventListener('click', () => show(current + 1));
+  document.addEventListener('keydown', (e) => { if (e.key === 'ArrowLeft') show(current - 1); if (e.key === 'ArrowRight') show(current + 1); });
+  show(1);
+</script>
+</body>
+</html>

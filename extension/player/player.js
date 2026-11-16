@@ -134,23 +134,24 @@
     if (!st || native) return;
     ui.classList.remove('loading');
     ui.classList.toggle('passthrough', !!st.error);
+    ui.classList.toggle('buffering', st.state === S.BUFFERING);
     el.title.textContent = st.title;
 
     // play / pause / replay, prev / next
     const ended = st.state === S.ENDED;
     const isPlaying = playing();
     icon(useOf(el.play), ended ? 'replay' : isPlaying ? 'pause' : 'play');
-    setTip(el.play, ended ? 'Riguarda' : isPlaying ? 'Pausa' : 'Riproduci', ['K']);
+    setTip(el.play, ended ? 'Replay' : isPlaying ? 'Pause' : 'Play', ['K']);
     el.next.hidden = !page.hasNext;
     el.prev.hidden = !page.hasPrev;
-    setTip(el.next, 'Successivo', ['⇧', 'N']);
-    setTip(el.prev, 'Precedente', ['⇧', 'P']);
+    setTip(el.next, 'Next', ['⇧', 'N']);
+    setTip(el.prev, 'Previous', ['⇧', 'P']);
 
     // volume
     const vol = st.muted ? 0 : st.vol;
     const shownVol = dragging === 'volume' ? dragFrac * 100 : vol;
     icon(useOf(el.mute), shownVol === 0 ? 'vol-off' : shownVol < 50 ? 'vol-low' : 'vol-high');
-    setTip(el.mute, shownVol === 0 ? 'Riattiva audio' : 'Disattiva audio', ['M']);
+    setTip(el.mute, shownVol === 0 ? 'Unmute' : 'Mute', ['M']);
     el.volFill.style.width = `${shownVol}%`;
     el.volKnob.style.left = `${shownVol}%`;
 
@@ -158,20 +159,20 @@
     el.cc.hidden = !st.tracks.length;
     el.cc.setAttribute('aria-pressed', String(!!st.cc));
     icon(useOf(el.cc), st.cc ? 'cc-on' : 'cc');
-    setTip(el.cc, st.cc ? 'Disattiva sottotitoli' : 'Attiva sottotitoli', ['C']);
+    setTip(el.cc, st.cc ? 'Turn off subtitles' : 'Subtitles', ['C']);
     const hd = /^(hd|highres)/.test(st.q || '');
     el.badge.hidden = !hd;
     el.badge.textContent = /2160|2880|highres/.test(st.q) ? '4K' : 'HD';
-    setTip(el.settings, 'Impostazioni');
+    setTip(el.settings, 'Settings');
     el.autonav.hidden = !page.hasAutoplay;
     el.autonav.setAttribute('aria-checked', String(page.autoplay));
     icon(el.autonav.querySelector('use'), page.autoplay ? 'play' : 'pause');
-    setTip(el.autonav, page.autoplay ? 'Riproduzione automatica attiva' : 'Riproduzione automatica disattivata');
+    setTip(el.autonav, page.autoplay ? 'Autoplay is on' : 'Autoplay is off');
     el.theater.hidden = page.fs;
     icon(useOf(el.theater), page.theater ? 'default' : 'theater');
-    setTip(el.theater, page.theater ? 'Visualizzazione predefinita' : 'Modalità cinema', ['T']);
+    setTip(el.theater, page.theater ? 'Default view' : 'Theater mode', ['T']);
     icon(useOf(el.fullscreen), page.fs ? 'fs-exit' : 'fs');
-    setTip(el.fullscreen, page.fs ? 'Esci da schermo intero' : 'Schermo intero', ['F']);
+    setTip(el.fullscreen, page.fs ? 'Exit full screen' : 'Full screen', ['F']);
     ui.classList.toggle('fs', page.fs);
     ui.classList.toggle('big', page.fs);
 
@@ -402,7 +403,7 @@
       return tracks.find((t) => t.lang === lang && t.kind === kind) || tracks.find((t) => base(t.lang) === base(lang));
     };
     const byLang = (lang) => tracks.find((t) => base(t.lang) === lang && t.kind !== 'asr') || tracks.find((t) => base(t.lang) === lang);
-    return byPref(lastLang) || byLang(base(navigator.language || 'it')) || byLang('en')
+    return byPref(lastLang) || byLang(base(navigator.language || 'en')) || byLang('en')
       || tracks.find((t) => t.kind !== 'asr') || tracks[0];
   }
 
@@ -411,7 +412,7 @@
     if (st.cc) {
       lastLang = `${st.cc.lang}|${st.cc.kind}`;
       setCaptions(null);
-      bezel(null, 'Sottotitoli disattivati');
+      bezel(null, 'Subtitles off');
     } else {
       const track = defaultTrack();
       setCaptions(track);
@@ -516,14 +517,14 @@
   }, { passive: false });
 
   // ---- Settings menu ----
-  function rateLabel(r) { return r === 1 ? 'Normale' : String(r); }
+  function rateLabel(r) { return r === 1 ? 'Normal' : String(r); }
   function qualityValue() {
     if (!st) return '';
     if (st.qMode === 'auto') return st.qLabel ? `Auto (${st.qLabel})` : 'Auto';
     return st.qLabel || 'Auto';
   }
   function ccValue() {
-    if (!st || !st.cc) return 'Disattivati';
+    if (!st || !st.cc) return 'Off';
     const t = st.tracks.find((x) => x.lang === st.cc.lang && x.kind === st.cc.kind)
       || st.tracks.find((x) => x.lang === st.cc.lang);
     return t ? t.name : st.cc.lang;
@@ -590,16 +591,16 @@
     menuKey = key;
     const rows = [];
     if (menuPage === 'main') {
-      if (st.tracks.length) rows.push(item({ iconName: 'cc', label: 'Sottotitoli', value: ccValue(), onClick: () => openMenu('cc') }));
-      rows.push(item({ iconName: 'speed', label: 'Velocità di riproduzione', value: rateLabel(st.rate), onClick: () => openMenu('rate') }));
-      if (st.levels.length) rows.push(item({ iconName: 'hd', label: 'Qualità', value: qualityValue(), onClick: () => openMenu('quality') }));
+      if (st.tracks.length) rows.push(item({ iconName: 'cc', label: 'Subtitles', value: ccValue(), onClick: () => openMenu('cc') }));
+      rows.push(item({ iconName: 'speed', label: 'Playback speed', value: rateLabel(st.rate), onClick: () => openMenu('rate') }));
+      if (st.levels.length) rows.push(item({ iconName: 'hd', label: 'Quality', value: qualityValue(), onClick: () => openMenu('quality') }));
     } else if (menuPage === 'rate') {
-      rows.push(head('Velocità di riproduzione'));
+      rows.push(head('Playback speed'));
       for (const r of (st.rates.length ? st.rates : [1])) {
         rows.push(item({ label: rateLabel(r), opt: true, sel: r === st.rate, onClick: () => { setRate(r); closeMenu(); } }));
       }
     } else if (menuPage === 'quality') {
-      rows.push(head('Qualità'));
+      rows.push(head('Quality'));
       for (const l of st.levels) {
         rows.push(item({
           label: l.label, opt: true, sel: st.qMode === l.q,
@@ -612,8 +613,8 @@
         onClick: () => { cmd('quality', 'auto'); st.qMode = 'auto'; closeMenu(); },
       }));
     } else if (menuPage === 'cc') {
-      rows.push(head('Sottotitoli'));
-      rows.push(item({ label: 'Disattivati', opt: true, sel: !st.cc, onClick: () => { if (st.cc) toggleCaptions(); closeMenu(); } }));
+      rows.push(head('Subtitles'));
+      rows.push(item({ label: 'Off', opt: true, sel: !st.cc, onClick: () => { if (st.cc) toggleCaptions(); closeMenu(); } }));
       for (const t of st.tracks) {
         const sel = !!st.cc && st.cc.lang === t.lang && st.cc.kind === t.kind;
         rows.push(item({
@@ -654,10 +655,10 @@
     const d = st.d || 0;
     switch (key) {
       case ' ': case 'k': case 'K': togglePlay(true); break;
-      case 'j': case 'J': seek(now() - 10); bezel(null, '- 10 secondi'); break;
-      case 'l': case 'L': seek(now() + 10); bezel(null, '+ 10 secondi'); break;
-      case 'ArrowLeft': seek(now() - 5); bezel(null, '- 5 secondi'); break;
-      case 'ArrowRight': seek(now() + 5); bezel(null, '+ 5 secondi'); break;
+      case 'j': case 'J': seek(now() - 10); bezel(null, '- 10 seconds'); break;
+      case 'l': case 'L': seek(now() + 10); bezel(null, '+ 10 seconds'); break;
+      case 'ArrowLeft': seek(now() - 5); bezel(null, '- 5 seconds'); break;
+      case 'ArrowRight': seek(now() + 5); bezel(null, '+ 5 seconds'); break;
       case 'ArrowUp': setVolume((st.muted ? 0 : st.vol) + 5); bezel(null, `${Math.round(st.muted ? 0 : st.vol)}%`); break;
       case 'ArrowDown': setVolume((st.muted ? 0 : st.vol) - 5); bezel(null, `${Math.round(st.muted ? 0 : st.vol)}%`); break;
       case 'm': case 'M': bezel(toggleMute() ? 'vol-high' : 'vol-off'); break;

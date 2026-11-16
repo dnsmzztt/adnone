@@ -3,11 +3,10 @@
 //        Uses PUPPETEER_EXECUTABLE_PATH if set, else the newest Chrome for Testing that
 //        `npx @puppeteer/browsers install chrome@stable` put in ~/.cache/puppeteer.
 import puppeteer from 'puppeteer';
-import fs from 'node:fs';
 import http from 'node:http';
-import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { findChrome } from '../scripts/find-chrome.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const EXT = path.join(ROOT, 'dist', 'chrome');
@@ -26,24 +25,6 @@ const TEST_PAGE = `<!doctype html><html><head><title>ads test</title></head><bod
 <img src="https://ad.doubleclick.net/ddm/ad/test.gif">
 </body></html>`;
 const server = http.createServer((_q, r) => { r.setHeader('content-type', 'text/html'); r.end(TEST_PAGE); }).listen(8766);
-
-// The newest complete Chrome for Testing in Puppeteer's cache (a half-downloaded one has no framework).
-function findChrome() {
-  if (process.env.PUPPETEER_EXECUTABLE_PATH) return process.env.PUPPETEER_EXECUTABLE_PATH;
-  const dir = path.join(os.homedir(), '.cache', 'puppeteer', 'chrome');
-  const num = (v) => (v.match(/\d+/g) || []).map(Number);
-  const newestFirst = (a, b) => { const x = num(a), y = num(b); for (let i = 0; i < 4; i++) if ((x[i] || 0) !== (y[i] || 0)) return (y[i] || 0) - (x[i] || 0); return 0; };
-  for (const v of fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => !f.endsWith('.zip')).sort(newestFirst) : []) {
-    for (const arch of ['chrome-mac-arm64', 'chrome-mac-x64']) {
-      const app = path.join(dir, v, arch, 'Google Chrome for Testing.app', 'Contents');
-      if (fs.existsSync(path.join(app, 'Frameworks')) && fs.existsSync(path.join(app, 'MacOS', 'Google Chrome for Testing'))) return path.join(app, 'MacOS', 'Google Chrome for Testing');
-    }
-    for (const bin of ['chrome-linux64/chrome', 'chrome-win64/chrome.exe']) {
-      if (fs.existsSync(path.join(dir, v, bin))) return path.join(dir, v, bin);
-    }
-  }
-  return undefined; // Puppeteer's own default
-}
 
 const browser = await puppeteer.launch({
   executablePath: findChrome(),
@@ -109,7 +90,7 @@ if (!only || only === 'ads') {
     } catch (e) { return e.message; }
   });
   check(iconsOk === true, 'toolbar icons load (on/off, black/white)', String(iconsOk));
-  // Popup "Icona nella barra": Automatica follows the theme, Scura/Chiara override it.
+  // Popup "Toolbar icon": Auto follows the theme, Dark/Light override it.
   const picked = await sw.evaluate(async () => {
     const out = {};
     for (const dark of [false, true]) for (const color of ['auto', 'dark', 'light']) {
@@ -135,7 +116,7 @@ if (!only || only === 'ads') {
   };
   await sw.evaluate(() => chrome.storage.local.set({ iconColor: 'auto' }));
   await popup.close();
-  check(fromPopup.stored === 'dark' && fromPopup.value === 'Scura' && fromPopup.closed, 'popup saves the icon colour', JSON.stringify(fromPopup));
+  check(fromPopup.stored === 'dark' && fromPopup.value === 'Dark' && fromPopup.closed, 'popup saves the icon colour', JSON.stringify(fromPopup));
   await sw.evaluate(() => chrome.storage.local.set({ allowlist: ['localhost'] }));
   await sleep(500);
   await page.reload({ waitUntil: 'load' });
@@ -313,7 +294,7 @@ if (!only || only === 'yt') {
     document.querySelector('.settings').click();
     return text;
   });
-  check(/Velocità/.test(menu) && /Qualità/.test(menu), 'YouTube: settings menu lists speed and quality', menu.replace(/\n/g, ' | '));
+  check(/Playback speed/.test(menu) && /Quality/.test(menu), 'YouTube: settings menu lists speed and quality', menu.replace(/\n/g, ' | '));
   const reloadsBefore = navigations;
   await page.keyboard.press('t');
   await sleep(1500);
@@ -341,7 +322,7 @@ if (!only || only === 'yt') {
   }
   await sw.evaluate(() => chrome.storage.local.set({ ytForceQuality: true, ytQuality: 'max' }));
   const qMax = await waitQuality(page, (q) => q.now === q.levels[0]);
-  check(qMax && qMax.now === qMax.levels[0], 'YouTube: "Massima" forces the highest quality', JSON.stringify(qMax));
+  check(qMax && qMax.now === qMax.levels[0], 'YouTube: "Highest" forces the highest quality', JSON.stringify(qMax));
   await sw.evaluate(() => chrome.storage.local.set({ ytQuality: 'hd720' }));
   // 720p, or the best below it when the video does not go that high (as bridge.js picks it).
   const ORDER = ['highres', 'hd2880', 'hd2160', 'hd1440', 'hd1080', 'hd720', 'large', 'medium', 'small', 'tiny'];
