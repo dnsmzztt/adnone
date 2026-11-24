@@ -30,10 +30,18 @@ const POPUP_AD = 'popads.net';
 const POPPER_PAGE = `<!doctype html><title>popups</title>
 <button id="ad" onclick="window.open('http://${POPUP_AD}:8766/landing-direct')">ad</button>
 <button id="via" onclick="window.open('http://127.0.0.1:8766/redirect')">via redirect</button>
+<button id="noop" onclick="window.open('http://${POPUP_AD}:8766/landing-noopener', '_blank', 'noopener')">noopener</button>
+<a id="link" href="http://${POPUP_AD}:8766/landing-link" target="_blank" rel="noopener noreferrer">link</a>
+<button id="blank" onclick="const w = window.open('about:blank'); setTimeout(() => { w.location = 'http://${POPUP_AD}:8766/landing-blank'; }, 300)">blank first</button>
+<button id="relay" onclick="const w = window.open(); setTimeout(() => { w.location = 'http://relay-a.test:8766/hop'; }, 300)">relay</button>
+<button id="blankok" onclick="const w = window.open(); setTimeout(() => { w.location = 'http://other.test:8766/ok-blank'; }, 300)">blank ok</button>
+<button id="win" onclick="window.open('http://${POPUP_AD}:8766/landing-window', 'w', 'width=400,height=300')">window</button>
 <button id="ok" onclick="window.open('http://127.0.0.1:8766/ok')">ok</button>`;
 const server = http.createServer((q, r) => {
   if (q.url === '/redirect') { r.writeHead(302, { location: `http://${POPUP_AD}:8766/landing-redirect` }); r.end(); return; }
   r.setHeader('content-type', 'text/html');
+  // An ad network's throwaway domain, in no list: it passes the tab on to another site by itself.
+  if (q.url === '/hop') { r.end("<script>setTimeout(() => { location.href = 'http://relay-b.test:8766/landing-relay'; }, 300)</script>"); return; }
   r.end(q.url === '/popper' ? POPPER_PAGE : TEST_PAGE);
 }).listen(8766);
 
@@ -41,7 +49,7 @@ const browser = await puppeteer.launch({
   executablePath: findChrome(),
   headless: !process.argv.includes('--headful'),
   // --mute-audio: the test videos play for real, and a headless browser still uses the speakers.
-  args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`, '--autoplay-policy=no-user-gesture-required', '--mute-audio', '--lang=it-IT', '--window-size=1280,900', `--host-resolver-rules=MAP ${POPUP_AD} 127.0.0.1`],
+  args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`, '--autoplay-policy=no-user-gesture-required', '--mute-audio', '--lang=it-IT', '--window-size=1280,900', `--host-resolver-rules=MAP ${POPUP_AD} 127.0.0.1, MAP *.test 127.0.0.1`],
   defaultViewport: { width: 1280, height: 860 },
 });
 const swTarget = await browser.waitForTarget((t) => t.type() === 'service_worker');
@@ -151,15 +159,21 @@ if (!only || only === 'ads') {
   const listed = await sw.evaluate(async (host) => (await (await fetch('/popunders.json')).json()).d.includes(host), POPUP_AD);
   const page = await browser.newPage();
   await page.goto('http://localhost:8766/popper', { waitUntil: 'load' });
-  for (const id of ['ad', 'via', 'ok']) { await page.click(`#${id}`); await sleep(500); }
+  // Each way a page opens a tab: window.open, through a redirect, noopener, a link, about:blank first, a window,
+  // and empty then relayed between two sites no list knows. An empty tab sent to one other site stays.
+  const KINDS = ['direct', 'redirect', 'noopener', 'link', 'blank', 'window', 'relay'];
+  for (const id of ['ad', 'via', 'noop', 'link', 'blank', 'win', 'relay', 'blankok', 'ok']) { await page.bringToFront(); await page.click(`#${id}`); await sleep(700); }
   await sleep(3000);
   const urls = (await browser.pages()).map((p) => p.url());
-  const open = { direct: urls.some((u) => u.includes('landing-direct')), redirect: urls.some((u) => u.includes('landing-redirect')), ok: urls.some((u) => u.endsWith(':8766/ok')) };
-  check(listed && !open.direct && !open.redirect && open.ok, 'ad pop-ups are closed (also after a redirect), other new tabs stay', JSON.stringify({ listed, ...open }));
-  for (const p of await browser.pages()) if (p.url().endsWith(':8766/ok')) await p.close();
+  const open = Object.fromEntries(KINDS.map((k) => [k, urls.some((u) => u.includes(`landing-${k}`))]));
+  open.ok = urls.some((u) => u.endsWith(':8766/ok'));
+  open.blankOk = urls.some((u) => u.endsWith(':8766/ok-blank'));
+  check(listed && KINDS.every((k) => !open[k]) && open.ok && open.blankOk, 'ad pop-ups are closed however they are opened, other new tabs stay', JSON.stringify({ listed, ...open }));
+  for (const p of await browser.pages()) if (/:8766\/ok(-blank)?$/.test(p.url())) await p.close();
   // Off on this site: its pop-ups are left alone.
   await sw.evaluate(() => chrome.storage.local.set({ allowlist: ['localhost'] }));
   await sleep(500);
+  await page.bringToFront();
   await page.click('#ad');
   await sleep(2500);
   const kept = (await browser.pages()).filter((p) => p.url().includes('landing-direct'));

@@ -175,32 +175,57 @@ async function isAdPopup(url, opener) {
   return domainsOf(host).some((d) => F.hosts.has(d)) || F.block.some((f) => filterMatches(f, url, host, opener));
 }
 
-// New tabs being watched: tabId -> { until, ready: Promise<opener host, or null when not to close> }.
+// Sign-in and payment windows open blank and hop between sites too: a tab that touches one of these
+// sites is never closed by the redirect rule below (the filters still apply).
+const TRUSTED_POPUP_SITES = new Set(['google.com', 'googleusercontent.com', 'youtube.com', 'microsoft.com', 'live.com',
+  'microsoftonline.com', 'office.com', 'apple.com', 'icloud.com', 'facebook.com', 'instagram.com', 'github.com',
+  'gitlab.com', 'x.com', 'twitter.com', 'linkedin.com', 'amazon.com', 'amazon.it', 'auth0.com', 'okta.com',
+  'paypal.com', 'stripe.com', 'klarna.com', 'adyen.com', 'satispay.com', 'nexi.it', 'spid.gov.it', 'dropbox.com',
+  'discord.com', 'twitch.tv', 'steampowered.com', 'steamcommunity.com', 'epicgames.com', 'spotify.com']);
+
+// New tabs being watched: tabId -> { until, ready: Promise<opener host, or null when not to close>,
+// blank: the page opened it empty and sent it somewhere afterwards, sites: the sites it went through }.
 const popupTabs = new Map();
+function watchPopup(tabId, sourceTabId) {
+  if (popupTabs.has(tabId)) return;
+  // Registered at once: the new tab's first navigation can be reported before the checks below end.
+  const ready = (async () => {
+    const s = await getSettings();
+    if (!s.enabled) return null;
+    let openerUrl = '';
+    try { openerUrl = ((await api.webNavigation.getFrame({ tabId: sourceTabId, frameId: 0 })) || {}).url || ''; } catch { /* opener gone */ }
+    if (openerUrl && !/^https?:/i.test(openerUrl)) return null; // opened from a browser or extension page
+    const opener = hostOf(openerUrl);
+    if (opener && s.allowlist.length && hostMatches(opener.replace(/^www\./, ''), s.allowlist)) return null;
+    return opener;
+  })().catch(() => null);
+  popupTabs.set(tabId, { until: Date.now() + POPUP_WATCH_MS, ready, blank: undefined, sites: new Set() });
+}
 async function checkPopup(tabId, url) {
   const p = popupTabs.get(tabId);
   if (!p) return;
   if (Date.now() > p.until) { popupTabs.delete(tabId); return; }
+  const web = /^https?:/i.test(url);
+  if (p.blank === undefined) p.blank = !web; // how it was opened: empty, or straight to an address
+  if (web) p.sites.add(siteOf(hostOf(url)));
   const opener = await p.ready;
   if (opener === null) { popupTabs.delete(tabId); return; }
-  if (popupTabs.get(tabId) !== p || !(await isAdPopup(url, opener))) return;
+  if (popupTabs.get(tabId) !== p) return;
+  // Ad networks use throwaway domains no list knows. What gives them away: the page opens an empty
+  // tab, sends it to another site, and that one passes it on to a third by itself.
+  const others = [...p.sites].filter((site) => site !== siteOf(opener));
+  const relay = p.blank && opener && others.length >= 2 && others.length === p.sites.size
+    && !others.some((site) => TRUSTED_POPUP_SITES.has(site));
+  if (!relay && !(await isAdPopup(url, opener))) return;
+  if (popupTabs.get(tabId) !== p) return;
   popupTabs.delete(tabId);
   Promise.resolve(api.tabs.remove(tabId)).catch(() => {});
 }
 if (api.webNavigation && api.webNavigation.onCreatedNavigationTarget) {
+  // A tab opened empty (window.open() with no address) is only reported by tabs.onCreated.
+  api.tabs.onCreated.addListener((tab) => { if (tab.openerTabId !== undefined && tab.id !== undefined) watchPopup(tab.id, tab.openerTabId); });
   api.webNavigation.onCreatedNavigationTarget.addListener((d) => {
-    // Registered at once: the new tab's first navigation can be reported before the checks below end.
-    const ready = (async () => {
-      const s = await getSettings();
-      if (!s.enabled) return null;
-      let openerUrl = '';
-      try { openerUrl = ((await api.webNavigation.getFrame({ tabId: d.sourceTabId, frameId: 0 })) || {}).url || ''; } catch { /* opener gone */ }
-      if (openerUrl && !/^https?:/i.test(openerUrl)) return null; // opened from a browser or extension page
-      const opener = hostOf(openerUrl);
-      if (opener && s.allowlist.length && hostMatches(opener.replace(/^www\./, ''), s.allowlist)) return null;
-      return opener;
-    })().catch(() => null);
-    popupTabs.set(d.tabId, { until: Date.now() + POPUP_WATCH_MS, ready });
+    watchPopup(d.tabId, d.sourceTabId);
     checkPopup(d.tabId, d.url);
   });
   const onNav = (d) => { if (d.frameId === 0) checkPopup(d.tabId, d.url); };
