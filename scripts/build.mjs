@@ -20,7 +20,8 @@ function manifestFor(target) {
     description: 'Ad-free YouTube videos, and every site cleared of ads and trackers.',
     icons,
     action: { default_popup: 'popup/popup.html', default_icon: icons, default_title: 'AdNone' },
-    permissions: ['declarativeNetRequest', 'storage', 'activeTab'],
+    // webNavigation: tells which tabs a page opened by itself, so ad pop-ups can be closed.
+    permissions: ['declarativeNetRequest', 'storage', 'activeTab', 'webNavigation'],
     host_permissions: ['*://*.youtube.com/*'],
     declarative_net_request: {
       rule_resources: [

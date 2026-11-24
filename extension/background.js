@@ -1,7 +1,7 @@
 // Chrome loads this as a service worker; Safari and Firefox load common.js first via manifest.
 if (typeof importScripts === 'function' && !globalThis.AdNone) importScripts('common.js');
 
-const { api, getSettings, EMBED_REFERRER, EMBED_MARK } = globalThis.AdNone;
+const { api, getSettings, hostMatches, EMBED_REFERRER, EMBED_MARK } = globalThis.AdNone;
 const DNR = api.declarativeNetRequest;
 const ALLOWLIST_BASE_ID = 1000;
 
@@ -132,3 +132,79 @@ api.tabs.onRemoved.addListener(async (tabId) => {
 
 if (pageTheme) pageTheme.addEventListener('change', () => { toolbarDark = pageTheme.matches; updateIcons(); });
 updateIcons();
+
+// ---- Pop-ups and pop-unders ----
+// Sites open ad tabs and windows by themselves, often behind the one in use (pop-unders).
+// declarativeNetRequest cannot stop a new window, so a tab a page opened is watched for a few
+// seconds and closed as soon as its address (also after redirects) matches popunders.json:
+// EasyList's $popup filters and its ad servers (scripts/build-filters.mjs).
+const POPUP_WATCH_MS = 15000;
+let popupFilters = null;
+function loadPopupFilters() {
+  const compile = (f) => ({ re: new RegExp(f.r, f.c ? '' : 'i'), t: f.t, i: f.i, x: f.x });
+  popupFilters ||= fetch(api.runtime.getURL('popunders.json')).then((r) => r.json())
+    .then((j) => ({ hosts: new Set(j.d), block: j.p.map(compile), allow: j.e.map(compile) }))
+    .catch(() => ({ hosts: new Set(), block: [], allow: [] }));
+  return popupFilters;
+}
+const hostOf = (url) => { try { return new URL(url).hostname.toLowerCase(); } catch { return ''; } };
+// The host and each parent domain: a.b.example.com, b.example.com, example.com.
+function domainsOf(host) {
+  const out = [];
+  for (let h = host; h.includes('.'); h = h.slice(h.indexOf('.') + 1)) out.push(h);
+  return out;
+}
+// The site a host belongs to (example.com for a.example.com, example.co.uk for a.example.co.uk).
+function siteOf(host) {
+  const p = host.split('.');
+  const n = p.length > 2 && p[p.length - 1].length === 2 && /^(co|com|net|org|gov|edu|ac|or|ne|go)$/.test(p[p.length - 2]) ? 3 : 2;
+  return p.slice(-n).join('.');
+}
+function filterMatches(f, url, host, opener) {
+  if (f.t !== undefined && (siteOf(host) !== siteOf(opener)) !== (f.t === 1)) return false;
+  if (f.i && !domainsOf(opener).some((d) => f.i.includes(d))) return false;
+  if (f.x && domainsOf(opener).some((d) => f.x.includes(d))) return false;
+  return f.re.test(url);
+}
+async function isAdPopup(url, opener) {
+  if (!/^https?:/i.test(url)) return false;
+  const host = hostOf(url);
+  if (!host || (opener && siteOf(host) === siteOf(opener))) return false; // the site's own pages
+  const F = await loadPopupFilters();
+  if (F.allow.some((f) => filterMatches(f, url, host, opener))) return false;
+  return domainsOf(host).some((d) => F.hosts.has(d)) || F.block.some((f) => filterMatches(f, url, host, opener));
+}
+
+// New tabs being watched: tabId -> { until, ready: Promise<opener host, or null when not to close> }.
+const popupTabs = new Map();
+async function checkPopup(tabId, url) {
+  const p = popupTabs.get(tabId);
+  if (!p) return;
+  if (Date.now() > p.until) { popupTabs.delete(tabId); return; }
+  const opener = await p.ready;
+  if (opener === null) { popupTabs.delete(tabId); return; }
+  if (popupTabs.get(tabId) !== p || !(await isAdPopup(url, opener))) return;
+  popupTabs.delete(tabId);
+  Promise.resolve(api.tabs.remove(tabId)).catch(() => {});
+}
+if (api.webNavigation && api.webNavigation.onCreatedNavigationTarget) {
+  api.webNavigation.onCreatedNavigationTarget.addListener((d) => {
+    // Registered at once: the new tab's first navigation can be reported before the checks below end.
+    const ready = (async () => {
+      const s = await getSettings();
+      if (!s.enabled) return null;
+      let openerUrl = '';
+      try { openerUrl = ((await api.webNavigation.getFrame({ tabId: d.sourceTabId, frameId: 0 })) || {}).url || ''; } catch { /* opener gone */ }
+      if (openerUrl && !/^https?:/i.test(openerUrl)) return null; // opened from a browser or extension page
+      const opener = hostOf(openerUrl);
+      if (opener && s.allowlist.length && hostMatches(opener.replace(/^www\./, ''), s.allowlist)) return null;
+      return opener;
+    })().catch(() => null);
+    popupTabs.set(d.tabId, { until: Date.now() + POPUP_WATCH_MS, ready });
+    checkPopup(d.tabId, d.url);
+  });
+  const onNav = (d) => { if (d.frameId === 0) checkPopup(d.tabId, d.url); };
+  api.webNavigation.onBeforeNavigate.addListener(onNav);
+  api.webNavigation.onCommitted.addListener(onNav);
+  api.tabs.onRemoved.addListener((tabId) => popupTabs.delete(tabId));
+}

@@ -24,13 +24,24 @@ const TEST_PAGE = `<!doctype html><html><head><title>ads test</title></head><bod
 <script src="https://www.googletagmanager.com/gtag/js?id=G-TEST"></script>
 <img src="https://ad.doubleclick.net/ddm/ad/test.gif">
 </body></html>`;
-const server = http.createServer((_q, r) => { r.setHeader('content-type', 'text/html'); r.end(TEST_PAGE); }).listen(8766);
+// Pop-up test: an ad server from popunders.json, sent to this computer (--host-resolver-rules), so the
+// test never reaches the real one.
+const POPUP_AD = 'popads.net';
+const POPPER_PAGE = `<!doctype html><title>popups</title>
+<button id="ad" onclick="window.open('http://${POPUP_AD}:8766/landing-direct')">ad</button>
+<button id="via" onclick="window.open('http://127.0.0.1:8766/redirect')">via redirect</button>
+<button id="ok" onclick="window.open('http://127.0.0.1:8766/ok')">ok</button>`;
+const server = http.createServer((q, r) => {
+  if (q.url === '/redirect') { r.writeHead(302, { location: `http://${POPUP_AD}:8766/landing-redirect` }); r.end(); return; }
+  r.setHeader('content-type', 'text/html');
+  r.end(q.url === '/popper' ? POPPER_PAGE : TEST_PAGE);
+}).listen(8766);
 
 const browser = await puppeteer.launch({
   executablePath: findChrome(),
   headless: !process.argv.includes('--headful'),
   // --mute-audio: the test videos play for real, and a headless browser still uses the speakers.
-  args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`, '--autoplay-policy=no-user-gesture-required', '--mute-audio', '--lang=it-IT', '--window-size=1280,900'],
+  args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`, '--autoplay-policy=no-user-gesture-required', '--mute-audio', '--lang=it-IT', '--window-size=1280,900', `--host-resolver-rules=MAP ${POPUP_AD} 127.0.0.1`],
   defaultViewport: { width: 1280, height: 860 },
 });
 const swTarget = await browser.waitForTarget((t) => t.type() === 'service_worker');
@@ -131,6 +142,30 @@ if (!only || only === 'ads') {
   await sleep(800);
   const offAfter = await offTabs();
   check(offHere === 1 && offAfter === 0, 'icon loses its bar on a site where AdNone is off, and gets it back (also after the worker slept)', JSON.stringify({ offHere, offAfter }));
+  await page.close();
+}
+
+// 2c. Pop-ups: a tab a page opens by itself is closed when it goes to an ad server, also after a
+//     redirect (background.js, popunders.json); other new tabs stay.
+if (!only || only === 'ads') {
+  const listed = await sw.evaluate(async (host) => (await (await fetch('/popunders.json')).json()).d.includes(host), POPUP_AD);
+  const page = await browser.newPage();
+  await page.goto('http://localhost:8766/popper', { waitUntil: 'load' });
+  for (const id of ['ad', 'via', 'ok']) { await page.click(`#${id}`); await sleep(500); }
+  await sleep(3000);
+  const urls = (await browser.pages()).map((p) => p.url());
+  const open = { direct: urls.some((u) => u.includes('landing-direct')), redirect: urls.some((u) => u.includes('landing-redirect')), ok: urls.some((u) => u.endsWith(':8766/ok')) };
+  check(listed && !open.direct && !open.redirect && open.ok, 'ad pop-ups are closed (also after a redirect), other new tabs stay', JSON.stringify({ listed, ...open }));
+  for (const p of await browser.pages()) if (p.url().endsWith(':8766/ok')) await p.close();
+  // Off on this site: its pop-ups are left alone.
+  await sw.evaluate(() => chrome.storage.local.set({ allowlist: ['localhost'] }));
+  await sleep(500);
+  await page.click('#ad');
+  await sleep(2500);
+  const kept = (await browser.pages()).filter((p) => p.url().includes('landing-direct'));
+  check(kept.length === 1, 'pop-ups are left alone on a site where AdNone is off', `${kept.length} open`);
+  for (const p of kept) await p.close();
+  await sw.evaluate(() => chrome.storage.local.set({ allowlist: [] }));
   await page.close();
 }
 

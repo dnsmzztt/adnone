@@ -1,15 +1,21 @@
 {
-  "builtAt": "2026-11-09T10:26:21.637Z",
+  "builtAt": "2026-11-22T23:57:28.275Z",
   "ruleCounts": {
-    "ads": 4801,
-    "privacy": 9194
+    "ads": 4823,
+    "privacy": 9262
   },
-  "genericSelectors": 14076,
-  "domains": 11110,
+  "popupCounts": {
+    "hosts": 48078,
+    "patterns": 237,
+    "exceptions": 44
+  },
+  "genericSelectors": 14077,
+  "domains": 11139,
   "stats": {
-    "network": 105718,
-    "skipped": 3100,
-    "cosmetic": 27222,
-    "cosmeticSkipped": 638
+    "network": 109030,
+    "popup": 2988,
+    "skipped": 114,
+    "cosmetic": 27286,
+    "cosmeticSkipped": 644
   }
 }

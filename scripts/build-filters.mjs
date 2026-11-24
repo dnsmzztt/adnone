@@ -34,7 +34,7 @@ const ALL_TYPES = ['main_frame', 'sub_frame', 'stylesheet', 'script', 'image', '
 const OPTIONS_RE = /^~?[a-z0-9-]+(=[^,]*)?(,~?[a-z0-9-]+(=[^,]*)?)*$/i;
 const DOMAIN_RE = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/;
 
-const stats = { network: 0, skipped: 0, cosmetic: 0, cosmeticSkipped: 0 };
+const stats = { network: 0, popup: 0, skipped: 0, cosmetic: 0, cosmeticSkipped: 0 };
 
 function parseNetwork(line, sink) {
   let exception = false;
@@ -50,6 +50,7 @@ function parseNetwork(line, sink) {
     pattern = body.slice(0, dollar);
     opts = body.slice(dollar + 1).split(',');
   }
+  if (opts.some((o) => o.toLowerCase() === 'popup')) { parsePopup(pattern, opts, exception, sink.popups); return; }
   const cond = {};
   const types = new Set();
   const notTypes = new Set();
@@ -126,6 +127,60 @@ function parseNetwork(line, sink) {
   stats.network++;
 }
 
+// ---------- pop-up filters ----------
+// $popup filters are about tabs and windows a page opens by itself (pop-ups, pop-unders).
+// declarativeNetRequest cannot stop a new window, so they go to extension/popunders.json and
+// background.js closes the new tab when its address matches:
+//   d: hosts (a popup to the host or a subdomain is closed), p: patterns, e: exceptions.
+// A pattern is { r: regex source, c: 1 if case-sensitive, t: 1 third-party / 0 first-party,
+// i: opener domains it applies to, x: opener domains it does not apply to }.
+function parsePopup(pattern, opts, exception, popups) {
+  const f = {};
+  for (const raw of opts) {
+    const neg = raw.startsWith('~');
+    const [name0, value] = (neg ? raw.slice(1) : raw).split('=');
+    const name = name0.toLowerCase();
+    if (name === 'popup' || name === 'document' || name === 'doc' || name === 'important') continue;
+    if (name === 'third-party' || name === '3p') { f.t = neg ? 0 : 1; continue; }
+    if (name === 'first-party' || name === '1p') { f.t = neg ? 1 : 0; continue; }
+    if (name === 'match-case') { f.c = 1; continue; }
+    if (name === 'domain' || name === 'from') {
+      for (const d of (value || '').split('|')) {
+        const dn = d.replace(/^~/, '').toLowerCase();
+        if (!DOMAIN_RE.test(dn)) { stats.skipped++; return; }
+        (f[d.startsWith('~') ? 'x' : 'i'] ||= []).push(dn);
+      }
+      continue;
+    }
+    stats.skipped++; return;
+  }
+  if (/[^\x20-\x7e]/.test(pattern) || pattern.includes(' ') || pattern.replace(/[|*^]/g, '').length < 3) { stats.skipped++; return; }
+  const host = pattern.match(/^\|\|([a-z0-9.-]+)\^?$/i);
+  if (!exception && host && DOMAIN_RE.test(host[1].toLowerCase()) && f.t === undefined && !f.i && !f.x) {
+    popups.domains.add(host[1].toLowerCase());
+  } else {
+    f.r = abpToRegex(f.c ? pattern : pattern.toLowerCase());
+    (exception ? popups.allow : popups.block).push(f);
+  }
+  stats.popup++;
+}
+
+// Adblock Plus pattern -> regular expression source.
+function abpToRegex(p) {
+  let start = '';
+  let end = '';
+  if (p.startsWith('||')) { start = '^[a-z][a-z0-9+.-]*:\\/\\/(?:[^\\/?#]*\\.)?'; p = p.slice(2); }
+  else if (p.startsWith('|')) { start = '^'; p = p.slice(1); }
+  if (p.endsWith('|')) { end = '$'; p = p.slice(0, -1); }
+  let re = '';
+  for (const ch of p) {
+    if (ch === '*') re += '.*';
+    else if (ch === '^') re += '(?:[^\\w.%-]|$)';
+    else re += ch.replace(/[.+?${}()|[\]\\/]/g, '\\$&');
+  }
+  return start + re + end;
+}
+
 // Group `||host^` rules that share everything but the host into one rule with requestDomains.
 function mergeRules(rules) {
   const groups = new Map();
@@ -188,10 +243,11 @@ function addTo(map, k, v) { if (!map.has(k)) map.set(k, new Set()); map.get(k).a
 const rulesets = {};
 const cos = { generic: new Set(), globalExceptions: new Set(), specific: new Map(), domainExceptions: new Map() };
 const cosmeticOff = { elemhide: new Set(), generichide: new Set() };
+const popups = { domains: new Set(), block: [], allow: [] };
 
 for (const list of LISTS) {
   const lines = await loadList(list);
-  const sink = (rulesets[list.ruleset] ||= { rules: [], cosmeticOff });
+  const sink = (rulesets[list.ruleset] ||= { rules: [], cosmeticOff, popups });
   for (let line of lines) {
     line = line.trim();
     if (!line || line.startsWith('!') || line.startsWith('[')) continue;
@@ -208,7 +264,25 @@ for (const [name, { rules }] of Object.entries(rulesets)) {
   const merged = mergeRules(rules);
   ruleCounts[name] = merged.length;
   fs.writeFileSync(path.join(OUT, 'rules', `${name}.json`), JSON.stringify(merged));
+  // Ad servers (EasyList's `||host^` and `||host^$third-party` rules, for any kind of request):
+  // a popup that lands on one is an ad as well, as uBlock Origin treats it.
+  if (name === 'ads') {
+    for (const r of merged) {
+      const c = r.condition;
+      if (r.action.type !== 'block' || !c.requestDomains || c.urlFilter || c.resourceTypes || c.excludedResourceTypes
+        || c.initiatorDomains || c.domainType === 'firstParty') continue;
+      c.requestDomains.forEach((d) => popups.domains.add(d));
+    }
+  }
 }
+// Hosts an exception lets through (`@@||host^`) never close a popup.
+for (const { rules } of Object.values(rulesets)) {
+  for (const r of rules) if (r.action.type !== 'block' && r.condition.urlFilter) {
+    const m = r.condition.urlFilter.match(/^\|\|([a-z0-9.-]+)\^?$/);
+    if (m) popups.domains.delete(m[1]);
+  }
+}
+fs.writeFileSync(path.join(OUT, 'popunders.json'), JSON.stringify({ d: [...popups.domains].sort(), p: popups.block, e: popups.allow }));
 
 // Generic CSS: every selector in its own rule, so one invalid selector cannot disable others.
 // `html:not([data-an-off])` lets the content script switch everything off on allow-listed sites;
@@ -263,6 +337,7 @@ for (const d of domains) {
 }
 shards.forEach((s, i) => fs.writeFileSync(path.join(OUT, 'cosmetic', 'shards', `${i}.json`), JSON.stringify(s)));
 
-const meta = { builtAt: new Date().toISOString(), ruleCounts, genericSelectors: generic.length, domains: domains.size, stats };
+const popupCounts = { hosts: popups.domains.size, patterns: popups.block.length, exceptions: popups.allow.length };
+const meta = { builtAt: new Date().toISOString(), ruleCounts, popupCounts, genericSelectors: generic.length, domains: domains.size, stats };
 fs.writeFileSync(path.join(OUT, 'rules', 'meta.json'), JSON.stringify(meta, null, 2));
 console.log(JSON.stringify(meta, null, 2));
