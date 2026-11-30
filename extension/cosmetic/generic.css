@@ -13176,7 +13176,6 @@ html:not([data-an-off]):not([data-an-gh]):not([data-an-x~="286"]) div[id^="ezoic
 html:not([data-an-off]):not([data-an-gh]) div[id^="google_dfp_"]{display:none!important}
 html:not([data-an-off]):not([data-an-gh]) div[id^="gpt_ad_"]{display:none!important}
 html:not([data-an-off]):not([data-an-gh]) div[id^="lazyad-"]{display:none!important}
-html:not([data-an-off]):not([data-an-gh]) div[id^="optidigital-adslot"]{display:none!important}
 html:not([data-an-off]):not([data-an-gh]) div[id^="rc-widget-"]{display:none!important}
 html:not([data-an-off]):not([data-an-gh]) div[id^="st"][style^="z-index: 999999999;"]{display:none!important}
 html:not([data-an-off]):not([data-an-gh]) div[id^="sticky_ad_"]{display:none!important}

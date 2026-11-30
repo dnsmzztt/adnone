@@ -27,6 +27,8 @@ function manifestFor(target) {
       rule_resources: [
         { id: 'ads', enabled: true, path: 'rules/ads.json' },
         { id: 'privacy', enabled: true, path: 'rules/privacy.json' },
+        // uBlock Origin's own filters (scripts/build-filters.mjs). Not in Safari: see below.
+        ...(target === 'safari' ? [] : [{ id: 'ubo', enabled: true, path: 'rules/ubo.json' }]),
       ],
     },
     content_scripts: [
@@ -55,7 +57,7 @@ function manifestFor(target) {
   }
   if (target === 'chrome') {
     m.background = { service_worker: 'background.js' };
-    m.minimum_chrome_version = '121';
+    m.minimum_chrome_version = '128'; // rules/ubo.json matches on response headers (Chrome 128)
   } else if (target === 'firefox') {
     m.background = { scripts: ['common.js', 'background.js'] };
     m.browser_specific_settings = {
@@ -75,6 +77,14 @@ for (const target of targets) {
   fs.rmSync(out, { recursive: true, force: true });
   fs.cpSync(SRC, out, { recursive: true, filter: (p) => !p.endsWith('.DS_Store') && !p.replaceAll('\\', '/').endsWith('rules/meta.json') });
   fs.writeFileSync(path.join(out, 'manifest.json'), JSON.stringify(manifestFor(target), null, 2));
+  const uboFile = path.join(out, 'rules', 'ubo.json');
+  // Safari has no regular expression or response header rules; Firefox has no response header or
+  // top-level-site conditions, and a rule without its condition would block far too much.
+  if (target === 'safari') fs.rmSync(uboFile, { force: true });
+  if (target === 'firefox') {
+    const kept = JSON.parse(fs.readFileSync(uboFile, 'utf8')).filter(({ condition: c }) => !c.responseHeaders && !c.topDomains && !c.excludedTopDomains);
+    fs.writeFileSync(uboFile, JSON.stringify(kept));
+  }
   if (target === 'safari') makeSafariSafe(path.join(out, 'rules'));
   console.log(`built dist/${target}`);
 }

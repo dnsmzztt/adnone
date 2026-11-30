@@ -4,16 +4,19 @@ if (typeof importScripts === 'function' && !globalThis.AdNone) importScripts('co
 const { api, getSettings, hostMatches, EMBED_REFERRER, EMBED_MARK } = globalThis.AdNone;
 const DNR = api.declarativeNetRequest;
 const ALLOWLIST_BASE_ID = 1000;
+const RULESETS = ((api.runtime.getManifest().declarative_net_request || {}).rule_resources || []).map((r) => r.id);
 
 async function applySettings() {
   const s = await getSettings();
   const enable = [];
   const disable = [];
+  // 'ubo' (uBlock Origin's filters) goes with 'ads'; the Safari build has no such ruleset.
+  const ads = RULESETS.filter((id) => id === 'ads' || id === 'ubo');
   if (s.enabled) {
-    enable.push('ads');
+    enable.push(...ads);
     (s.privacy ? enable : disable).push('privacy');
   } else {
-    disable.push('ads', 'privacy');
+    disable.push(...ads, 'privacy');
   }
   await DNR.updateEnabledRulesets({ enableRulesetIds: enable, disableRulesetIds: disable });
 

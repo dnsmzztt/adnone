@@ -1,21 +1,24 @@
 {
-  "builtAt": "2026-11-22T23:57:28.275Z",
+  "builtAt": "2026-11-30T14:13:19.348Z",
+  "ubolVersion": "2026.1127.1828",
+  "ubolRegexRefused": 55,
   "ruleCounts": {
-    "ads": 4823,
-    "privacy": 9262
+    "ads": 4832,
+    "privacy": 9310,
+    "ubo": 4870
   },
   "popupCounts": {
-    "hosts": 48078,
-    "patterns": 237,
+    "hosts": 47813,
+    "patterns": 238,
     "exceptions": 44
   },
-  "genericSelectors": 14077,
-  "domains": 11139,
+  "genericSelectors": 14076,
+  "domains": 11156,
   "stats": {
-    "network": 109030,
-    "popup": 2988,
-    "skipped": 114,
-    "cosmetic": 27286,
-    "cosmeticSkipped": 644
+    "network": 109086,
+    "popup": 2775,
+    "skipped": 115,
+    "cosmetic": 27321,
+    "cosmeticSkipped": 655
   }
 }

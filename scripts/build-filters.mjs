@@ -4,7 +4,9 @@
 //  - per-domain cosmetic shards (extension/cosmetic/shards/NN.json)
 // Usage: node scripts/build-filters.mjs [--download]
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { LISTS, SHARD_COUNT, shardOf, YT_EXCLUDED_DOMAINS } from './filters-config.mjs';
 
@@ -15,12 +17,78 @@ const OUT = path.join(ROOT, 'extension');
 async function loadList(list) {
   const file = path.join(SRC, list.file);
   if (process.argv.includes('--download') || !fs.existsSync(file)) {
-    const res = await fetch(list.url);
-    if (!res.ok) throw new Error(`${list.url}: HTTP ${res.status}`);
+    // curl, not fetch: Node's fetch drops these large downloads on some machines.
     fs.mkdirSync(SRC, { recursive: true });
-    fs.writeFileSync(file, await res.text());
+    execFileSync('curl', ['-sSL', '--fail', '-o', file, list.url]);
   }
   return fs.readFileSync(file, 'utf8').split(/\r?\n/);
+}
+
+// ---------- uBlock filters ----------
+// uBlock Origin's own list ("uBlock filters", GPLv3, https://github.com/uBlockOrigin/uAssets) is what
+// stops the pop-under scripts ad networks serve from throwaway domains: it knows them by the shape
+// of their address and by the headers of the server's answer. Its syntax goes well beyond EasyList's,
+// so the rules are taken as uBlock Origin Lite compiles them for declarativeNetRequest, from its
+// latest release (https://github.com/uBlockOrigin/uBOL-home), and written to extension/rules/ubo.json.
+const UBOL_FILES = ['rulesets/main/ublock-filters.json', 'rulesets/regex/ublock-filters.json'];
+// Chrome refuses a whole ruleset when one regular expression is too costly for it (its limit is on
+// compiled size, which cannot be told from the text): ask Chrome itself, through a throwaway
+// extension in the test browser, and keep only the rules it accepts.
+async function regexSupported(rules) {
+  const { default: puppeteer } = await import('puppeteer');
+  const { findChrome } = await import('./find-chrome.mjs');
+  const ext = fs.mkdtempSync(path.join(os.tmpdir(), 'adnone-regex-'));
+  fs.writeFileSync(path.join(ext, 'manifest.json'), JSON.stringify({
+    manifest_version: 3, name: 'regex check', version: '1', permissions: ['declarativeNetRequest'], background: { service_worker: 'sw.js' },
+  }));
+  fs.writeFileSync(path.join(ext, 'sw.js'), '');
+  const browser = await puppeteer.launch({ executablePath: findChrome(), headless: true, args: [`--disable-extensions-except=${ext}`, `--load-extension=${ext}`] });
+  try {
+    const worker = await (await browser.waitForTarget((t) => t.type() === 'service_worker', { timeout: 20000 })).worker();
+    return await worker.evaluate((list) => Promise.all(list.map((o) => chrome.declarativeNetRequest.isRegexSupported(o).then((r) => r.isSupported))),
+      rules.map((r) => ({ regex: r.condition.regexFilter, isCaseSensitive: !!r.condition.isUrlFilterCaseSensitive })));
+  } finally {
+    await browser.close();
+    fs.rmSync(ext, { recursive: true, force: true });
+  }
+}
+
+async function loadUboRules() {
+  const dir = path.join(SRC, 'ubol');
+  if (process.argv.includes('--download') || !UBOL_FILES.every((f) => fs.existsSync(path.join(dir, f)))) {
+    fs.mkdirSync(dir, { recursive: true });
+    const curl = (...args) => execFileSync('curl', ['-sSL', '--fail', ...args], { maxBuffer: 64 * 1024 * 1024 });
+    const release = JSON.parse(curl('https://api.github.com/repos/uBlockOrigin/uBOL-home/releases/latest').toString());
+    const asset = release.assets.find((a) => a.name.endsWith('.chromium.zip'));
+    if (!asset) throw new Error('uBOL release: no chromium zip');
+    const zip = path.join(dir, 'ubol.zip');
+    curl('-o', zip, asset.browser_download_url);
+    if (process.platform === 'win32') {
+      const tar = path.join(process.env.SystemRoot || 'C:\Windows', 'System32', 'tar.exe');
+      execFileSync(tar, ['-x', '-f', zip, '-C', dir, ...UBOL_FILES]);
+    } else execFileSync('unzip', ['-o', '-q', zip, ...UBOL_FILES, '-d', dir]);
+    fs.rmSync(zip, { force: true });
+    fs.writeFileSync(path.join(dir, 'version.txt'), release.tag_name + '\n');
+  }
+  const source = UBOL_FILES.flatMap((f) => JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')));
+  const withRegex = source.filter((r) => r.condition.regexFilter);
+  const ok = await regexSupported(withRegex);
+  const refused = new Set(withRegex.filter((_, i) => !ok[i]));
+  const rules = [];
+  {
+    for (const r of source) {
+      if (refused.has(r)) continue;
+      // Redirects need uBlock's own stand-in files and header changes are not ours to make: left out.
+      if (!['block', 'allow', 'allowAllRequests'].includes(r.action.type)) continue;
+      const condition = { ...r.condition };
+      // As for our own block rules: never touch YouTube's own requests (see below).
+      if (r.action.type === 'block' && !condition.initiatorDomains) {
+        condition.excludedInitiatorDomains = [...new Set([...(condition.excludedInitiatorDomains || []), ...YT_EXCLUDED_DOMAINS])];
+      }
+      rules.push({ id: rules.length + 1, priority: r.priority || 1, action: { type: r.action.type }, condition });
+    }
+  }
+  return { rules, refused: refused.size, version: fs.readFileSync(path.join(dir, 'version.txt'), 'utf8').trim() };
 }
 
 // ---------- network filters ----------
@@ -282,6 +350,9 @@ for (const { rules } of Object.values(rulesets)) {
     if (m) popups.domains.delete(m[1]);
   }
 }
+const ubo = await loadUboRules();
+ruleCounts.ubo = ubo.rules.length;
+fs.writeFileSync(path.join(OUT, 'rules', 'ubo.json'), JSON.stringify(ubo.rules));
 fs.writeFileSync(path.join(OUT, 'popunders.json'), JSON.stringify({ d: [...popups.domains].sort(), p: popups.block, e: popups.allow }));
 
 // Generic CSS: every selector in its own rule, so one invalid selector cannot disable others.
@@ -338,6 +409,6 @@ for (const d of domains) {
 shards.forEach((s, i) => fs.writeFileSync(path.join(OUT, 'cosmetic', 'shards', `${i}.json`), JSON.stringify(s)));
 
 const popupCounts = { hosts: popups.domains.size, patterns: popups.block.length, exceptions: popups.allow.length };
-const meta = { builtAt: new Date().toISOString(), ruleCounts, popupCounts, genericSelectors: generic.length, domains: domains.size, stats };
+const meta = { builtAt: new Date().toISOString(), ubolVersion: ubo.version, ubolRegexRefused: ubo.refused, ruleCounts, popupCounts, genericSelectors: generic.length, domains: domains.size, stats };
 fs.writeFileSync(path.join(OUT, 'rules', 'meta.json'), JSON.stringify(meta, null, 2));
 console.log(JSON.stringify(meta, null, 2));
