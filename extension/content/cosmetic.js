@@ -43,6 +43,10 @@
       root.setAttribute('data-an-off', '');
       return;
     }
+    // On YouTube nothing is hidden, by the generic rules or the site's own: YouTube checks that its
+    // ad boxes are on screen and warns "ad blocker detected" when they are not. Videos are kept
+    // ad-free by the YouTube module, which hides nothing.
+    if (hostMatches(host, ['youtube.com'])) { root.setAttribute('data-an-gh', ''); return; }
     const r = await lookup();
     if (r.off) { root.setAttribute('data-an-off', ''); return; }
     if (r.genericHide) root.setAttribute('data-an-gh', '');

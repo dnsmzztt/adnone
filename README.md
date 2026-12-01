@@ -95,6 +95,11 @@ tests/ios-crash-check.sh <udid-simulatore>
   ricarica. Modalità cinema, video successivo/precedente e riproduzione automatica usano i
   pulsanti originali (nascosti) di YouTube; le scorciatoie da tastiera e i timestamp cliccati
   nella pagina vanno al nostro player.
+- **Riquadri pubblicitari su YouTube**: non vengono nascosti (banner in home, video sponsorizzati,
+  riquadro accanto al player). YouTube controlla che siano visibili e, se non lo sono, mostra
+  l'avviso "blocco degli annunci rilevato" (visto su un account con la 0.2.2). Su `youtube.com`
+  `content/cosmetic.js` non applica né le regole generiche né quelle del sito, e `yt.css` non ne
+  ha di proprie; senza pubblicità resta solo il video, grazie al nostro player.
 - **Volume**: il player incorporato lo dimentica a ogni video (ogni video è un nuovo embed). Il
   nostro player lo ricorda (`ytVolume`, `ytMuted`) e lo passa al video successivo.
 - **Video non incorporabili** (il proprietario vieta l'incorporamento, limiti d'età: per esempio i

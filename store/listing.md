@@ -33,7 +33,7 @@ Texts and answers to paste into the Chrome Web Store developer dashboard. Englis
     • Shorts hidden, if you like
 
     EVERYWHERE ELSE
-    • Ads and trackers blocked with the EasyList, EasyList Italy and EasyPrivacy filter lists
+    • Ads and trackers blocked with the EasyList, EasyList Italy, EasyPrivacy and uBlock filter lists
     • One click to pause AdNone on a site
 
     PRIVACY
@@ -45,7 +45,7 @@ Texts and answers to paste into the Chrome Web Store developer dashboard. Englis
     GOOD TO KNOW
     AdNone works on desktop. A few videos whose owners do not allow embedding play in YouTube's own player.
 
-    AdNone is not affiliated with YouTube or Google. Filter lists: EasyList, EasyList Italy, EasyPrivacy (GPLv3 / CC BY-SA 3.0).
+    AdNone is not affiliated with YouTube or Google. Filter lists: EasyList, EasyList Italy, EasyPrivacy (GPLv3 / CC BY-SA 3.0), uBlock filters (GPLv3).
 
 **Category**: Privacy & Security  
 **Language**: English
@@ -76,6 +76,7 @@ The news page in screenshot 2 is made up (`demo-site.html`); AdNone's own filter
 | `declarativeNetRequest` | Blocks requests to advertising and tracking servers with the bundled filter lists, and sets the referrer of the embedded YouTube player that AdNone opens. |
 | `storage` | Saves the user's settings on the device: on/off, sites where AdNone is paused, video quality, volume, subtitles. |
 | `activeTab` | Lets the popup read the address of the current tab, to show and change whether AdNone is paused on that site. |
+| `webNavigation` | Tells which tabs a page opened by itself, so that ad pop-ups and pop-unders can be closed; tabs the user opens are left alone. |
 | Host permission `*://*.youtube.com/*` | Replaces YouTube's player on watch pages with the ad-free player and controls the embedded video. |
 | Content scripts on all sites | Hides the empty boxes left by blocked ads, and tells the toolbar icon whether AdNone is paused on the site. |
 

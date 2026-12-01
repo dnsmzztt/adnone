@@ -247,6 +247,18 @@ if (!only || only === 'yt') {
     return { hasOverlay: !!document.querySelector('#adnone-player iframe'), nativePaused: v ? v.paused : null, nativeAd: !!document.querySelector('#movie_player.ad-showing') };
   });
   check(native.hasOverlay, 'YouTube: our player is on the watch page');
+  // Ad boxes stay in view on YouTube (it warns "ad blocker detected" when they are hidden).
+  const adBoxes = await page.evaluate(() => ['ytd-ad-slot-renderer', 'ytd-in-feed-ad-layout-renderer', 'div#masthead-ad', 'div#player-ads', 'div#AD_300'].map((sel) => {
+    const [tag, rest] = sel.split(/(?=[#.])/);
+    const el = document.createElement(tag);
+    if (rest && rest[0] === '#') el.id = rest.slice(1);
+    if (rest && rest[0] === '.') el.className = rest.slice(1);
+    document.body.appendChild(el);
+    const hidden = getComputedStyle(el).display === 'none';
+    el.remove();
+    return hidden ? sel : null;
+  }).filter(Boolean));
+  check(adBoxes.length === 0, 'YouTube: ad boxes around the video are not hidden', JSON.stringify(adBoxes));
   check(st && !st.err && st.t > 3, 'YouTube: video plays in our player', JSON.stringify(st));
   check(st && !st.ad, 'YouTube: no ad in our player');
   check(native.nativePaused !== false, 'YouTube: YouTube\'s own player stays paused', `(native ad present: ${native.nativeAd})`);
