@@ -2,6 +2,9 @@
 (() => {
   if (globalThis.AdNone) return;
   const api = globalThis.browser || globalThis.chrome;
+  // Safari doesn't apply the embed referrer rule. Keep its native video and Shorts preference.
+  const isSafari = api.runtime.getURL('').startsWith('safari-web-extension:');
+  const playerSupported = !isSafari;
 
   const DEFAULTS = {
     enabled: true,      // master switch
@@ -19,10 +22,19 @@
 
   async function getSettings() {
     const stored = await api.storage.local.get(Object.keys(DEFAULTS));
-    return { ...DEFAULTS, ...stored };
+    const s = { ...DEFAULTS, ...stored };
+    if (!playerSupported) s.ytPlayer = false;
+    // A single malformed domain can invalidate the whole dynamic rules update.
+    s.allowlist = [...new Set((Array.isArray(s.allowlist) ? s.allowlist : [])
+      .filter((d) => typeof d === 'string').map(normalizeHost).filter((d) => {
+        try { return d && new URL('https://' + d).hostname === d; } catch { return false; }
+      }))];
+    return s;
   }
 
+  const normalizeHost = (host) => host.toLowerCase().replace(/\.$/, '');
   function hostMatches(host, list) {
+    host = normalizeHost(host);
     return list.some((d) => host === d || host.endsWith('.' + d));
   }
 
@@ -30,6 +42,9 @@
     NAME: 'AdNone',
     api,
     DEFAULTS,
+    isSafari,
+    playerSupported,
+    normalizeHost,
     getSettings,
     hostMatches,
     // The YouTube embed refuses to play without a referrer (error 153). Requests for embeds made by

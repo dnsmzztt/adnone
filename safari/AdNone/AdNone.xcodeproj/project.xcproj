@@ -87,6 +87,12 @@
                 "AdNone Extension (macOS)/resources",
               ],
             }, {
+              "path": "../../../dist/safari/popunders.json",
+              "target-membership": [
+                "AdNone Extension (iOS)/resources",
+                "AdNone Extension (macOS)/resources",
+              ],
+            }, {
               "path": "../../../dist/safari/content",
               "target-membership": [
                 "AdNone Extension (iOS)/resources",

@@ -28,37 +28,37 @@
     </svg>
     <div class="brand">
       <h1>AdNone</h1>
-      <div class="status" id="status">Protection on</div>
+      <div class="status" id="status" role="status">Protection on</div>
     </div>
     <label class="power glass" title="Turn AdNone on or off">
-      <input type="checkbox" id="enabled" aria-label="Protection on">
+      <input type="checkbox" id="enabled" aria-label="Global protection">
       <svg><use href="#i-power"/></svg>
     </label>
   </header>
 
   <main>
     <div class="card glass" id="site" hidden>
-      <div class="row">
+      <label class="row">
         <svg class="icon"><use href="#i-globe"/></svg>
-        <div class="text">
-          <div class="label">Block on this site</div>
-          <div class="hint" id="host"></div>
-        </div>
-        <label class="switch"><input type="checkbox" id="siteOn" aria-label="Block on this site"><span class="knob"><svg><use href="#i-check"/></svg></span></label>
-      </div>
+        <span class="text">
+          <span class="label" id="siteLabel">Block on this site</span>
+          <span class="hint" id="host"></span>
+        </span>
+        <span class="switch"><input type="checkbox" id="siteOn" aria-label="Block on this site"><span class="knob"><svg><use href="#i-check"/></svg></span></span>
+      </label>
       <div class="note" id="reloadHint" hidden>The page reloads to apply the change.</div>
     </div>
 
     <div class="card glass needs-on">
       <div class="card-title">YouTube</div>
-      <div class="row">
+      <label class="row" id="playerRow">
         <svg class="icon"><use href="#i-play"/></svg>
-        <div class="text">
-          <div class="label">Ad-free videos</div>
-          <div class="hint">Plays in the AdNone player</div>
-        </div>
-        <label class="switch"><input type="checkbox" id="ytPlayer" aria-label="Ad-free YouTube videos"><span class="knob"><svg><use href="#i-check"/></svg></span></label>
-      </div>
+        <span class="text">
+          <span class="label">Ad-free videos</span>
+          <span class="hint">Plays in the AdNone player</span>
+        </span>
+        <span class="switch"><input type="checkbox" id="ytPlayer" aria-label="Ad-free YouTube videos"><span class="knob"><svg><use href="#i-check"/></svg></span></span>
+      </label>
       <button class="row picker" id="qualityBtn" aria-expanded="false" aria-controls="qualityList">
         <svg class="icon"><use href="#i-hd"/></svg>
         <div class="text">
@@ -69,23 +69,23 @@
         <svg class="chevron"><use href="#i-chevron"/></svg>
       </button>
       <div class="options" id="qualityList" role="listbox" aria-label="Video quality" hidden></div>
-      <div class="row">
+      <label class="row">
         <svg class="icon"><use href="#i-shorts"/></svg>
-        <div class="text"><div class="label">Hide Shorts</div></div>
-        <label class="switch"><input type="checkbox" id="hideShorts" aria-label="Hide Shorts"><span class="knob"><svg><use href="#i-check"/></svg></span></label>
-      </div>
+        <span class="text"><span class="label">Hide Shorts</span></span>
+        <span class="switch"><input type="checkbox" id="hideShorts" aria-label="Hide Shorts"><span class="knob"><svg><use href="#i-check"/></svg></span></span>
+      </label>
     </div>
 
     <div class="card glass needs-on">
       <div class="card-title">Privacy</div>
-      <div class="row">
+      <label class="row">
         <svg class="icon"><use href="#i-eye-off"/></svg>
-        <div class="text">
-          <div class="label">Block trackers</div>
-          <div class="hint">Analytics and profiling</div>
-        </div>
-        <label class="switch"><input type="checkbox" id="privacy" aria-label="Block trackers"><span class="knob"><svg><use href="#i-check"/></svg></span></label>
-      </div>
+        <span class="text">
+          <span class="label">Block trackers</span>
+          <span class="hint">Analytics and profiling</span>
+        </span>
+        <span class="switch"><input type="checkbox" id="privacy" aria-label="Block trackers"><span class="knob"><svg><use href="#i-check"/></svg></span></span>
+      </label>
     </div>
 
     <div class="card glass">
@@ -103,7 +103,8 @@
     </div>
   </main>
 
-  <footer>EasyList · EasyList Italy · EasyPrivacy · uBlock filters</footer>
+  <div class="note" role="alert" id="saveError" hidden></div>
+  <footer>EasyList · EasyList Italy · EasyPrivacy<span id="uboCredit"> · uBlock filters</span></footer>
   <script src="../common.js"></script>
   <script src="popup.js"></script>
 </body>

@@ -15,6 +15,9 @@
     title: $('.title'), bezel: $('.bezel'), bezelUse: $('.bezel use'), bezelText: $('.bezel-text'),
     menu: $('.menu'), bottom: $('.bottom'), progress: $('.progress'), loaded: $('.loaded'),
     hover: $('.hover'), played: $('.played'), scrubber: $('.scrubber'), tip: $('.tip'),
+    tipTime: $('.tip-time'), tipChapter: $('.tip-chapter'), ticks: $('.chapter-ticks'),
+    resumeNative: $('.resume-native'),
+    chapters: $('.chapters'), chapterTitle: $('.chapter-title'),
     prev: $('.prev'), play: $('.play'), next: $('.next'), volume: $('.volume'), mute: $('.mute'),
     volSlider: $('.vol-slider'), volTrack: $('.vol-track'), volFill: $('.vol-fill'), volKnob: $('.vol-knob'),
     time: $('.time'), cur: $('.cur'), dur: $('.dur'), live: $('.live'), autonav: $('.autonav'), cc: $('.cc'),
@@ -32,13 +35,30 @@
   let ccPref = 'off';       // the viewer's captions choice, remembered for the next videos
   let volPref = null;       // { vol, muted }: the viewer's volume, remembered for the next videos
   let volTimer = null;
-  let loadedId = null;      // the video we asked the embed for
+  let settingsReady = false;
+  let loadedId = params.get('v');
+  let startAt = Number(params.get('t'));
+  let startPaused = params.get('paused') === '1';
+  // Carry the viewer's speed to the next compatible video in this player, not to other tabs.
+  let preferredRate = Number(params.get('rate')) || null;
+  let pendingRate = null;
+  let pendingSeek = null;   // a timestamp clicked before the new player was ready
   let loadSeq = 0;          // which load this is: states from an earlier embed are dropped
+  let lastPlayback = null;  // position and play/pause state last sent to the page
+  let nativeEnded = false;
   let errorTicks = 0;       // states in a row in which the embed showed an error
   let seekHold = null;      // { t, until }: show the target time until the player catches up
+  let jump = null;
+  let stallTimer = null;
   let dragging = null;      // 'seek' | 'volume'
+  let dragPointer = null;
   let dragFrac = 0;
+  let dragVolume = null;
   let menuPage = null;
+  let chapterSource = null;
+  let chapters = [];
+  let chapterDuration = 0;
+  let activeChapter = null;
   let idleTimer = null;
   let overControls = false;
   let lastControls = null;
@@ -61,10 +81,18 @@
   }
 
   // ---- Loading the embed ----
-  function load(id, t) {
-    if (!/^[\w-]{11}$/.test(id || '')) return;
+  function load(id, t, paused = false) {
+    if (typeof id !== 'string' || !/^[\w-]{11}$/.test(id)) return;
+    loadedId = id;
+    startAt = Number.isFinite(t) && t > 0 ? t : 0;
+    startPaused = paused;
+    pendingRate = preferredRate;
+    pendingSeek = null;
+    if (!settingsReady) return; // the page can navigate before storage.local.get resolves
+    clearTimeout(bridgeTimer);
+    clearInterval(listening);
     const q = new URLSearchParams({
-      [EMBED_MARK]: '1', autoplay: '1', enablejsapi: '1', playsinline: '1', rel: '0',
+      [EMBED_MARK]: '1', autoplay: startPaused ? '0' : '1', enablejsapi: '1', playsinline: '1', rel: '0',
       controls: native ? '1' : '0', disablekb: native ? '0' : '1', iv_load_policy: '3',
       [QUALITY_PARAM]: quality,
       [CAPTIONS_PARAM]: ccPref,
@@ -74,13 +102,27 @@
       q.set(VOLUME_PARAM, String(volPref.vol));
       q.set(MUTED_PARAM, volPref.muted ? '1' : '0');
     }
-    if (t > 0) q.set('start', String(Math.floor(t)));
+    if (startAt > 0) q.set('start', String(Math.floor(startAt)));
     st = null;
     seekHold = null;
-    loadedId = id;
+    trackJump(startAt > 0 && !native ? startAt : null);
+    dragging = dragPointer = null;
+    dragVolume = null;
+    el.progress.classList.remove('drag');
+    el.volume.classList.remove('drag');
+    lastPlayback = null;
+    nativeEnded = false;
     errorTicks = 0;
+    chapterSource = activeChapter = null;
+    chapters = [];
+    chapterDuration = 0;
+    el.chapters.hidden = true;
+    el.ticks.replaceChildren();
+    el.tipChapter.textContent = el.chapterTitle.textContent = '';
     lastControls = null; // the new embed has not been told whether our controls are showing
     closeMenu();
+    hideTooltip();
+    yt.tabIndex = native ? 0 : -1;
     ui.classList.add('loading');
     const url = `${YT_ORIGIN}/embed/${id}?${q}`;
     // The first load sets the frame's address; the next ones replace it, so changing video leaves no
@@ -94,14 +136,14 @@
 
   yt.addEventListener('load', () => {
     if (native) startListening();
-    // No word from the bridge (Safari, or YouTube changed something): use the embed's own controls.
+    // No word from the bridge: use the embed's own controls.
     clearTimeout(bridgeTimer);
     if (!native) {
       bridgeTimer = setTimeout(() => {
         if (st || native) return;
         native = true;
         ui.hidden = true;
-        if (loadedId) load(loadedId, 0);
+        if (loadedId) load(loadedId, pendingSeek ?? startAt, pendingSeek === null && startPaused);
       }, 10000);
     }
   });
@@ -121,15 +163,47 @@
   const playing = () => st && (st.state === S.PLAYING || st.state === S.BUFFERING);
   function now() {
     if (!st) return 0;
-    if (seekHold) {
-      if (Date.now() < seekHold.until && Math.abs(st.t - seekHold.t) > 1.5) return seekHold.t;
-      seekHold = null;
-    }
+    if (seekHold && Date.now() < seekHold.until) return seekHold.t;
+    if (startPaused && (st.state === S.CUED || st.state === S.UNSTARTED)) return startAt;
     const t = st.state === S.PLAYING ? st.t + ((performance.now() - stAt) / 1000) * st.rate : st.t;
     return st.d ? Math.min(t, st.d) : t;
   }
 
   // ---- Rendering ----
+  // The watch page's official chapters take precedence over timestamps in the description.
+  function receiveChapters(message, official) {
+    const list = message.chapters;
+    if (message.id !== loadedId || (!official && chapterSource?.official) ||
+        !Array.isArray(list) || list.length < 2 || list.length > 500) return;
+    const clean = [];
+    for (const entry of list) {
+      if (!Number.isFinite(entry?.t) || entry.t < 0 || (clean.length && entry.t <= clean.at(-1).t) ||
+          typeof entry.title !== 'string' || !entry.title.trim()) return;
+      clean.push({ t: entry.t, title: entry.title.trim().slice(0, 250) });
+    }
+    chapterSource = { list: clean, official };
+    chapterDuration = -1;
+    render();
+  }
+  function updateChapters() {
+    const duration = !st.live && Number.isFinite(st.d) ? st.d : 0;
+    if (!chapterSource || chapterDuration === duration) return;
+    chapterDuration = duration;
+    chapters = chapterSource.list.filter(c => c.t < duration);
+    if (chapters.length < 2) chapters = [];
+    el.chapters.hidden = !chapters.length;
+    el.ticks.replaceChildren(...chapters.filter(c => c.t > 0).map(c => {
+      const tick = document.createElement('i');
+      tick.style.left = `${100 * c.t / duration}%`;
+      return tick;
+    }));
+    if (menuPage === 'chapters') {
+      if (!chapters.length) closeMenu();
+      menuKey = '';
+    }
+  }
+  const chapterAt = t => chapters.findLast(c => c.t <= t) || null;
+
   function render() {
     if (!st || native) return;
     ui.classList.remove('loading');
@@ -164,6 +238,7 @@
     el.badge.hidden = !hd;
     el.badge.textContent = /2160|2880|highres/.test(st.q) ? '4K' : 'HD';
     setTip(el.settings, 'Settings');
+    setTip(el.chapters, 'Chapters');
     el.autonav.hidden = !page.hasAutoplay;
     el.autonav.setAttribute('aria-checked', String(page.autoplay));
     icon(el.autonav.querySelector('use'), page.autoplay ? 'play' : 'pause');
@@ -179,6 +254,7 @@
     // time and progress
     el.time.hidden = st.live;
     el.live.hidden = !st.live;
+    updateChapters();
     renderProgress();
     if (menuPage) renderMenu();
     updateIdle();
@@ -194,6 +270,12 @@
     el.loaded.style.width = `${clamp(st.loaded, 0, 1) * 100}%`;
     el.cur.textContent = fmt(t);
     el.dur.textContent = fmt(d);
+    const chapter = chapterAt(t);
+    if (activeChapter !== chapter) {
+      activeChapter = chapter;
+      el.chapterTitle.textContent = chapter?.title || '';
+      if (menuPage === 'chapters') markCurrentChapter();
+    }
   }
 
   // Smooth progress while playing and visible.
@@ -218,7 +300,7 @@
   }
 
   function showTooltip(btn) {
-    if (!btn.dataset.tip || btn.hidden || (btn === el.settings && menuPage)) { hideTooltip(); return; }
+    if (!btn.dataset.tip || btn.hidden || menuPage) { hideTooltip(); return; }
     tipFor = btn;
     ttLabel.textContent = btn.dataset.tip;
     if (ttKeys.dataset.k !== btn.dataset.keys) {
@@ -243,6 +325,8 @@
     tooltip.classList.remove('show');
   }
   for (const btn of document.querySelectorAll('.controls .btn')) {
+    // Drop incidental pointer focus so the volume slider and tooltips don't stay open.
+    btn.addEventListener('click', (e) => { if (e.detail && document.activeElement === btn) btn.blur(); });
     btn.addEventListener('pointerenter', () => showTooltip(btn));
     btn.addEventListener('pointerleave', hideTooltip);
     btn.addEventListener('focus', () => { if (btn.matches(':focus-visible')) showTooltip(btn); });
@@ -251,9 +335,12 @@
 
   // ---- Showing / hiding the controls ----
   function controlsVisible() { return !ui.classList.contains('idle'); }
+  function keepControls() {
+    return !playing() || menuPage || dragging || overControls || !el.resumeNative.hidden ||
+      (document.activeElement?.matches(':focus-visible') && el.bottom.contains(document.activeElement));
+  }
   function updateIdle() {
-    const keep = !playing() || menuPage || dragging || overControls;
-    if (keep) ui.classList.remove('idle');
+    if (keepControls()) ui.classList.remove('idle');
     const vis = controlsVisible();
     if (vis !== lastControls) {
       lastControls = vis;
@@ -264,16 +351,18 @@
     ui.classList.remove('idle');
     clearTimeout(idleTimer);
     idleTimer = setTimeout(() => {
-      if (playing() && !menuPage && !dragging && !overControls) ui.classList.add('idle');
+      if (!keepControls()) ui.classList.add('idle');
       updateIdle();
     }, 2500);
     updateIdle();
   }
   ui.addEventListener('pointermove', wake);
+  el.bottom.addEventListener('focusin', wake);
+  el.bottom.addEventListener('focusout', wake);
   ui.addEventListener('pointerleave', () => {
     if (dragging) return;
     clearTimeout(idleTimer);
-    if (playing() && !menuPage) ui.classList.add('idle');
+    if (!keepControls()) ui.classList.add('idle');
     updateIdle();
   });
   el.bottom.addEventListener('pointerenter', () => { overControls = true; });
@@ -290,16 +379,53 @@
   }
 
   // ---- Actions ----
+  // YouTube can report the requested time before it has delivered a single frame.
+  // Let the viewer decide whether to reload the page at that time in YouTube itself.
+  function trackJump(t) {
+    clearTimeout(stallTimer);
+    stallTimer = null;
+    jump = t >= 1 ? t : null;
+    el.resumeNative.hidden = true;
+  }
+  function watchJump() {
+    if (jump === null) return;
+    if (st.live || st.state === S.ENDED || (!seekHold && st.state === S.PLAYING && st.t > jump + 0.25)) {
+      trackJump(null);
+      return;
+    }
+    if (startPaused || st.state === S.PAUSED || st.state === S.CUED) {
+      trackJump(jump); // restart the wait only when the viewer actually presses play
+      return;
+    }
+    if (stallTimer !== null || !el.resumeNative.hidden) return;
+    if (st.state !== S.BUFFERING && st.state !== S.UNSTARTED) return;
+    stallTimer = setTimeout(() => {
+      stallTimer = null;
+      if (!st || jump === null || startPaused || st.live || st.error ||
+          ![S.BUFFERING, S.UNSTARTED].includes(st.state)) return;
+      el.resumeNative.textContent = `Continue on YouTube at ${fmt(jump)}`;
+      el.resumeNative.hidden = false;
+      wake();
+    }, 4000);
+  }
+  el.resumeNative.addEventListener('click', () => {
+    if (jump === null || el.resumeNative.hidden) return;
+    toParent({ type: 'resume-native', id: loadedId, t: Math.floor(jump) });
+    trackJump(null);
+  });
+
   function togglePlay(showBezel = false) {
     if (!st) return;
     if (st.state === S.ENDED) {
       seek(0);
       cmd('play');
     } else if (playing()) {
+      trackJump(jump);
       cmd('pause');
       st.state = S.PAUSED;
       if (showBezel) bezel('pause');
     } else {
+      startPaused = false;
       cmd('play');
       st.state = S.PLAYING;
       stAt = performance.now();
@@ -311,7 +437,9 @@
 
   function seek(t) {
     if (!st) return;
+    startPaused = false;
     t = clamp(t, 0, st.d || t);
+    trackJump(st.live || t <= 0 ? null : t);
     cmd('seek', t);
     seekHold = { t, until: Date.now() + 2000 };
     st.t = t;
@@ -323,9 +451,10 @@
   function setVolume(v) {
     if (!st) return;
     v = Math.round(clamp(v, 0, 100));
-    cmd('volume', v);
-    if (v === 0) cmd('mute', true);
-    st.vol = v || st.vol;
+    // At zero, unmuting should restore the level before this drag, not the last pixel crossed.
+    if (v === 0) cmd('mute', true, dragVolume?.vol);
+    else cmd('volume', v);
+    st.vol = v || dragVolume?.vol || st.vol;
     st.muted = v === 0;
     rememberVolume();
     render();
@@ -333,13 +462,19 @@
 
   // The volume is remembered (settings.ytVolume / ytMuted) and given to the next videos.
   function rememberVolume() {
+    // Capture the choice now: by the time the write runs the next video may already be loading.
+    volPref = { vol: Math.round(st.vol), muted: !!st.muted };
     clearTimeout(volTimer);
-    volTimer = setTimeout(() => {
-      if (!st) return;
-      volPref = { vol: Math.round(st.vol), muted: !!st.muted };
-      api.storage.local.set({ ytVolume: volPref.vol, ytMuted: volPref.muted });
-    }, 300);
+    volTimer = setTimeout(saveVolume, 300);
   }
+
+  function saveVolume() {
+    if (volTimer === null) return;
+    clearTimeout(volTimer);
+    volTimer = null;
+    api.storage.local.set({ ytVolume: volPref.vol, ytMuted: volPref.muted });
+  }
+  window.addEventListener('pagehide', saveVolume);
 
   function toggleMute() {
     if (!st) return;
@@ -355,6 +490,8 @@
 
   function setRate(r) {
     if (!st) return;
+    preferredRate = r;
+    pendingRate = null;
     cmd('rate', r);
     st.rate = r;
     render();
@@ -437,7 +574,11 @@
   el.fullscreen.addEventListener('click', () => pageAction('fullscreen'));
   el.settings.addEventListener('click', (e) => {
     e.stopPropagation();
-    if (menuPage) closeMenu(); else openMenu('main');
+    if (menuPage && menuPage !== 'chapters') closeMenu(); else openMenu('main');
+  });
+  el.chapters.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (menuPage === 'chapters') closeMenu(); else openMenu('chapters');
   });
 
   // Clicking the video plays/pauses; double click goes fullscreen (as on YouTube).
@@ -460,58 +601,89 @@
     if (!st) return;
     const r = el.progress.getBoundingClientRect();
     el.hover.style.width = `${frac * 100}%`;
-    el.tip.textContent = fmt(frac * (st.d || 0));
+    const time = frac * (st.d || 0);
+    const chapter = chapterAt(time);
+    el.tipChapter.textContent = chapter ? `${fmt(chapter.t)} · ${chapter.title}` : '';
+    el.tipTime.textContent = fmt(time);
     const half = el.tip.offsetWidth / 2;
     el.tip.style.left = `${clamp(frac * r.width, half, r.width - half)}px`;
   }
-  el.progress.addEventListener('pointermove', (e) => {
-    const f = fracAt(e, el.progress);
-    showTip(f);
-    if (dragging === 'seek') { dragFrac = f; renderProgress(); }
-  });
-  el.progress.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0 || !st || st.live && !st.d) return;
-    dragging = 'seek';
-    dragFrac = fracAt(e, el.progress);
-    el.progress.setPointerCapture(e.pointerId);
-    el.progress.classList.add('drag');
-    showTip(dragFrac);
-    renderProgress();
-  });
-  const endSeekDrag = () => {
-    if (dragging !== 'seek') return;
-    dragging = null;
-    el.progress.classList.remove('drag');
-    seek(dragFrac * (st.d || 0));
-    wake();
-  };
-  el.progress.addEventListener('pointerup', endSeekDrag);
-  el.progress.addEventListener('pointercancel', endSeekDrag);
 
-  // ---- Volume slider ----
-  el.volSlider.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0 || !st) return;
-    dragging = 'volume';
-    dragFrac = fracAt(e, el.volTrack);
-    el.volSlider.setPointerCapture(e.pointerId);
-    el.volume.classList.add('drag');
-    render();
-  });
-  el.volSlider.addEventListener('pointermove', (e) => {
-    if (dragging !== 'volume') return;
-    dragFrac = fracAt(e, el.volTrack);
-    setVolume(dragFrac * 100);
-  });
-  const endVolDrag = () => {
-    if (dragging !== 'volume') return;
-    dragging = null;
+  // Both sliders keep working when a drag crosses the iframe boundary. Read the
+  // current bounds on release too: a window resize need not cause a pointermove.
+  function beginDrag(e, kind, slider) {
+    if (dragging || e.button !== 0 || !st || (kind === 'seek' && st.live && !st.d)) return;
+    slider.setPointerCapture(e.pointerId);
+    dragPointer = e.pointerId;
+    dragging = kind;
+    toParent({ type: 'drag', id: loadedId, pointerId: dragPointer });
+    if (kind === 'volume') {
+      dragVolume = { vol: st.vol, muted: st.muted };
+      el.volume.classList.add('drag');
+      dragFrac = fracAt(e, el.volTrack);
+      render();
+    } else {
+      el.progress.classList.add('drag');
+      moveDrag(e);
+    }
+  }
+  function moveDrag(e) {
+    if (!dragging || dragPointer !== e.pointerId) return;
+    if (e.buttons === 0) { cancelDrag(); return; }
+    if (dragging === 'seek') {
+      dragFrac = fracAt(e, el.progress);
+      showTip(dragFrac);
+      renderProgress();
+    } else {
+      dragFrac = fracAt(e, el.volTrack);
+      setVolume(dragFrac * 100);
+    }
+  }
+  function clearDrag() {
+    dragging = dragPointer = null;
+    toParent({ type: 'drag', id: loadedId, pointerId: null });
+    el.progress.classList.remove('drag');
     el.volume.classList.remove('drag');
-    setVolume(dragFrac * 100);
-  };
-  el.volSlider.addEventListener('pointerup', endVolDrag);
-  el.volSlider.addEventListener('pointercancel', endVolDrag);
+  }
+  function endDrag(e) {
+    if (!dragging || dragPointer !== e.pointerId) return;
+    const timeline = dragging === 'seek';
+    const position = fracAt(e, timeline ? el.progress : el.volTrack);
+    clearDrag();
+    if (timeline) seek(position * (st.d || 0));
+    else setVolume(position * 100);
+    dragVolume = null;
+    wake();
+  }
+  function cancelDrag() {
+    if (!dragging) return;
+    clearDrag();
+    if (dragVolume) {
+      const { vol, muted } = dragVolume;
+      dragVolume = null;
+      if (muted) {
+        cmd('mute', true, vol);
+        st.vol = vol;
+        st.muted = true;
+        rememberVolume();
+      } else setVolume(vol);
+    }
+    render();
+    wake();
+  }
+  for (const [slider, kind] of [[el.progress, 'seek'], [el.volSlider, 'volume']]) {
+    slider.addEventListener('pointerdown', (e) => beginDrag(e, kind, slider));
+    slider.addEventListener('pointermove', (e) => {
+      if (!dragging && kind === 'seek') showTip(fracAt(e, slider));
+      else moveDrag(e);
+    });
+    slider.addEventListener('pointerup', endDrag);
+    for (const type of ['pointercancel', 'lostpointercapture']) {
+      slider.addEventListener(type, (e) => { if (dragging === kind && e.pointerId === dragPointer) cancelDrag(); });
+    }
+  }
   el.volume.addEventListener('wheel', (e) => {
-    if (!st) return;
+    if (!st || !e.deltaY || e.ctrlKey || e.metaKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
     e.preventDefault();
     setVolume((st.muted ? 0 : st.vol) + (e.deltaY < 0 ? 5 : -5));
   }, { passive: false });
@@ -564,13 +736,21 @@
     }
     row.addEventListener('click', (e) => { e.stopPropagation(); onClick(); });
     row.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); onClick(); }
+      if (e.key !== 'Enter') return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.repeat) return;
+      const button = menuButton();
+      onClick();
+      if (!menuPage) button.focus();
     });
     return row;
   }
   function head(title) {
     const row = document.createElement('div');
     row.className = 'head';
+    row.setAttribute('role', 'menuitem');
+    row.setAttribute('aria-label', 'Back to settings');
     row.tabIndex = 0;
     row.appendChild(svgIcon('back'));
     const l = document.createElement('span');
@@ -578,19 +758,39 @@
     row.appendChild(l);
     const back = (e) => { e.stopPropagation(); openMenu('main'); };
     row.addEventListener('click', back);
-    row.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); back(e); } });
+    row.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); if (!e.repeat) back(e); } });
     return row;
   }
 
   let menuKey = '';
+  let parentRow = 0;
+  const menuButton = () => menuPage === 'chapters' ? el.chapters : el.settings;
+  function markCurrentChapter() {
+    for (const [index, row] of [...el.menu.children].entries()) {
+      const selected = chapters[index] === activeChapter;
+      row.classList.toggle('sel', selected);
+      row.setAttribute('aria-checked', String(selected));
+    }
+  }
   function renderMenu() {
     if (!st || !menuPage) return;
     // Rebuild only when something shown in the menu changed (a rebuild under the pointer loses clicks).
-    const key = JSON.stringify([menuPage, st.rate, st.rates, st.qMode, st.qLabel, st.levels, st.tracks, st.cc]);
+    const key = menuPage === 'chapters' ? 'chapters' :
+      JSON.stringify([menuPage, st.rate, st.rates, st.qMode, st.qLabel, st.levels, st.tracks, st.cc]);
     if (key === menuKey) return;
     menuKey = key;
     const rows = [];
-    if (menuPage === 'main') {
+    if (menuPage === 'chapters') {
+      for (const chapter of chapters) {
+        const row = item({ label: chapter.title, onClick: () => { closeMenu(); seek(chapter.t); } });
+        row.setAttribute('role', 'menuitemradio');
+        const stamp = document.createElement('span');
+        stamp.className = 'stamp';
+        stamp.textContent = fmt(chapter.t);
+        row.prepend(stamp);
+        rows.push(row);
+      }
+    } else if (menuPage === 'main') {
       if (st.tracks.length) rows.push(item({ iconName: 'cc', label: 'Subtitles', value: ccValue(), onClick: () => openMenu('cc') }));
       rows.push(item({ iconName: 'speed', label: 'Playback speed', value: rateLabel(st.rate), onClick: () => openMenu('rate') }));
       if (st.levels.length) rows.push(item({ iconName: 'hd', label: 'Quality', value: qualityValue(), onClick: () => openMenu('quality') }));
@@ -625,26 +825,57 @@
     }
     const focused = [...el.menu.children].indexOf(document.activeElement);
     el.menu.replaceChildren(...rows);
+    if (menuPage === 'chapters') markCurrentChapter();
     if (focused >= 0 && rows[focused]) rows[focused].focus();
   }
 
   function openMenu(name) {
+    const back = name === 'main' && menuPage && menuPage !== 'chapters';
+    menuButton().setAttribute('aria-expanded', 'false');
+    if (menuPage === 'main') parentRow = [...el.menu.children].indexOf(document.activeElement);
     menuPage = name;
     menuKey = '';
-    if (tipFor === el.settings) hideTooltip();
+    hideTooltip();
+    el.menu.classList.toggle('chapter-list', name === 'chapters');
+    el.menu.setAttribute('aria-label', name === 'chapters' ? 'Chapters' : 'Settings');
     el.menu.hidden = false;
     renderMenu();
-    const first = el.menu.querySelector('.item.sel, .head, .item');
-    if (first && document.activeElement && document.activeElement !== document.body) first.focus();
-    el.settings.setAttribute('aria-expanded', 'true');
+    const first = (back && el.menu.children[parentRow]) || el.menu.querySelector('.item.sel') || el.menu.querySelector('.item');
+    first?.focus();
+    menuButton().setAttribute('aria-expanded', 'true');
     wake();
   }
-  function closeMenu() {
+  function closeMenu(restoreFocus = false) {
+    const button = menuButton();
     menuPage = null;
     el.menu.hidden = true;
-    el.settings.setAttribute('aria-expanded', 'false');
+    button.setAttribute('aria-expanded', 'false');
+    if (restoreFocus) button.focus();
     wake();
   }
+  el.menu.addEventListener('keydown', (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey || !menuPage) return;
+    const rows = [...el.menu.children];
+    const i = rows.indexOf(document.activeElement);
+    switch (e.key) {
+      case 'ArrowDown': rows[(i + 1) % rows.length]?.focus(); break;
+      case 'ArrowUp': rows[(i + rows.length - 1) % rows.length]?.focus(); break;
+      case 'Home': rows[0]?.focus(); break;
+      case 'End': rows.at(-1)?.focus(); break;
+      case 'ArrowRight': if (menuPage === 'main') rows[i]?.click(); break;
+      case 'ArrowLeft': if (menuPage !== 'main' && menuPage !== 'chapters') openMenu('main'); else closeMenu(true); break;
+      case 'Escape': closeMenu(true); break;
+      case 'Tab': closeMenu(true); return;
+      default: return;
+    }
+    e.preventDefault();
+    e.stopPropagation();
+  });
+  window.addEventListener('blur', () => {
+    if (menuPage) closeMenu();
+    cancelDrag();
+    hideTooltip();
+  });
   document.addEventListener('click', (e) => {
     if (menuPage && !el.menu.contains(e.target) && !el.settings.contains(e.target)) closeMenu();
   });
@@ -654,7 +885,13 @@
     if (!st) return false;
     const d = st.d || 0;
     switch (key) {
-      case ' ': case 'k': case 'K': togglePlay(true); break;
+      case ' ':
+        // Space is always play/pause inside the player, even after Escape returns focus
+        // to Settings. Enter still activates the focused control or menu option.
+        if (menuPage) closeMenu();
+        togglePlay(true);
+        break;
+      case 'k': case 'K': togglePlay(true); break;
       case 'j': case 'J': seek(now() - 10); bezel(null, '- 10 seconds'); break;
       case 'l': case 'L': seek(now() + 10); bezel(null, '+ 10 seconds'); break;
       case 'ArrowLeft': seek(now() - 5); bezel(null, '- 5 seconds'); break;
@@ -673,7 +910,7 @@
       case 't': case 'T': if (!page.fs) pageAction('theater'); break;
       case 'N': if (shift) pageAction('next'); else return false; break;
       case 'P': if (shift) pageAction('prev'); else return false; break;
-      case 'Escape': if (menuPage) closeMenu(); else return false; break;
+      case 'Escape': if (dragging) cancelDrag(); else if (menuPage) closeMenu(true); else return false; break;
       default:
         if (/^[0-9]$/.test(key) && d) { seek((d * Number(key)) / 10); break; }
         return false;
@@ -682,32 +919,73 @@
     return true;
   }
   document.addEventListener('keydown', (e) => {
-    if (native || e.ctrlKey || e.metaKey || e.altKey) return;
-    // Let buttons and menu rows react to Enter/Space themselves.
-    if ((e.key === ' ' || e.key === 'Enter') && e.target.closest && e.target.closest('button, .item, .head')) return;
+    if (native || e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.repeat && [' ', 'Enter', 'k', 'K', 'm', 'M', 'c', 'C', 'f', 'F', 't', 'T', 'N', 'P'].includes(e.key)) {
+      e.preventDefault();
+      return;
+    }
     if (handleKey(e.key, e.shiftKey)) e.preventDefault();
   });
 
   // ---- Messages ----
+  // The page can restore the native video when the viewer turns this module off mid-playback.
+  function reportPlayback() {
+    if (![S.PLAYING, S.BUFFERING, S.PAUSED, S.ENDED].includes(st.state) || st.error) return;
+    const active = playing();
+    const state = { second: Math.floor(st.t), playing: active, vol: st.vol, muted: st.muted, rate: st.rate };
+    if (lastPlayback && Object.keys(state).every((key) => lastPlayback[key] === state[key])) return;
+    lastPlayback = state;
+    toParent({ type: 'playback', id: loadedId, t: st.t, playing: active, vol: st.vol, muted: st.muted, rate: st.rate });
+  }
+
+  function seekAndPlay(t) {
+    startPaused = false;
+    if (!settingsReady) { startAt = t; return; }
+    if (native) {
+      for (const [func, args] of [['seekTo', [t, true]], ['playVideo', []]]) {
+        yt.contentWindow.postMessage(JSON.stringify({ event: 'command', func, args }), YT_ORIGIN);
+      }
+      return;
+    }
+    if (!st || st.state === S.UNSTARTED) { pendingSeek = t; return; }
+    pendingSeek = null;
+    seek(t);
+    cmd('play');
+  }
+
   window.addEventListener('message', (e) => {
     if (e.source === yt.contentWindow && e.origin === YT_ORIGIN) {
       let d = e.data;
+      if (d?.an === 1 && d.type === 'chapters') {
+        if (!native && d.n === String(loadSeq)) receiveChapters(d, false);
+        return;
+      }
       if (d && d.an === 1 && d.type === 'state') {
         // The previous video's embed can still speak after the next one was asked for: not its turn.
         if (native || d.n !== String(loadSeq)) return;
         clearTimeout(bridgeTimer);
         const prev = st;
+        const wasPlaying = playing();
         st = d;
+        if (d.state === S.PLAYING) startPaused = false;
+        if (pendingRate && d.state === S.PLAYING && d.rates?.includes(pendingRate)) {
+          if (d.rate !== pendingRate) cmd('rate', pendingRate);
+          pendingRate = null;
+        }
         stAt = performance.now();
+        if (seekHold && (Date.now() >= seekHold.until || Math.abs(st.t - seekHold.t) <= 1.5)) seekHold = null;
         if (!prev) lastControls = null; // first word from a new embed: tell it whether our controls show
+        if (pendingSeek !== null && !d.error) seekAndPlay(pendingSeek);
+        watchJump();
         render();
-        if (!prev) wake();
+        if (!prev || (!wasPlaying && playing())) wake();
+        reportPlayback();
         // The embed cannot play this video (its owner does not allow embedding, an age limit...):
         // hand it back to YouTube's own player, once the error has stayed for a moment.
         errorTicks = d.error ? errorTicks + 1 : 0;
         if (errorTicks === 3) toParent({ type: 'unplayable', id: loadedId });
         // The video just ended: the YouTube page moves on (autoplay, playlists).
-        if (prev && prev.id === d.id && prev.state !== S.ENDED && d.state === S.ENDED) toParent({ type: 'ended' });
+        if (prev && prev.id === d.id && prev.state !== S.ENDED && d.state === S.ENDED) toParent({ type: 'ended', id: loadedId });
         return;
       }
       // Without the bridge: YouTube's own embed API messages, only for "ended".
@@ -715,16 +993,26 @@
       try { d = typeof d === 'string' ? JSON.parse(d) : d; } catch { return; }
       if (!d || !d.event) return;
       clearInterval(listening);
-      const state = d.event === 'onStateChange' ? d.info : d.info && d.info.playerState;
-      if (state === 0) toParent({ type: 'ended' });
+      const state = d.event === 'onStateChange' ? d.info : d.info?.playerState;
+      if (typeof state === 'number') {
+        if (state === S.ENDED && !nativeEnded) toParent({ type: 'ended', id: loadedId });
+        nativeEnded = state === S.ENDED;
+      }
       return;
     }
     if (e.source === window.parent && e.origin === parentOrigin && e.data && e.data.an === 1) {
       const m = e.data;
       if (m.type === 'load') load(m.id, m.t);
+      else if (m.type === 'chapters') receiveChapters(m, true);
+      else if (m.type === 'drag' && dragging && m.pointerId === dragPointer && Number.isFinite(m.x)) {
+        const pointer = { pointerId: m.pointerId, clientX: m.x * window.innerWidth };
+        if (m.event === 'pointerup') endDrag(pointer);
+        else if (m.event === 'pointermove') moveDrag(pointer);
+        else if (m.event === 'pointercancel') cancelDrag();
+      }
       else if (m.type === 'page') { page = { ...page, ...m.page }; render(); }
       else if (m.type === 'key') { if (!native) handleKey(m.key, m.shift); }
-      else if (m.type === 'seek' && Number.isFinite(m.t)) { seek(m.t); cmd('play'); }
+      else if (m.type === 'seek' && Number.isFinite(m.t)) seekAndPlay(Math.max(0, m.t));
     }
   });
 
@@ -733,7 +1021,7 @@
     if (area !== 'local') return;
     const s = await getSettings();
     ccPref = s.ytCaptions || 'off'; // also from other tabs; used by the next video
-    if (s.ytVolume !== null) volPref = { vol: s.ytVolume, muted: !!s.ytMuted };
+    if (volTimer === null) volPref = s.ytVolume === null ? null : { vol: s.ytVolume, muted: !!s.ytMuted };
     const next = qualityOf(s);
     if (next === quality) return;
     quality = next;
@@ -744,7 +1032,9 @@
     quality = qualityOf(s);
     ccPref = s.ytCaptions || 'off';
     if (ccPref !== 'off') lastLang = ccPref;
-    if (s.ytVolume !== null) volPref = { vol: s.ytVolume, muted: !!s.ytMuted };
-    load(params.get('v'), Number(params.get('t')) || 0);
+    if (params.has('vol')) volPref = { vol: clamp(Number(params.get('vol')), 0, 100), muted: params.get('muted') === '1' };
+    else if (s.ytVolume !== null) volPref = { vol: s.ytVolume, muted: !!s.ytMuted };
+    settingsReady = true;
+    load(loadedId, startAt, startPaused);
   });
 })();

@@ -4,7 +4,8 @@
 // the player's own methods (the same ones YouTube's controls and quality menu use).
 (() => {
   const params = new URLSearchParams(location.search);
-  if (params.get('an_embed') !== '1' || window.parent === window) return;
+  // A slow or broken bridge can cause a second load with native controls. Leave those intact.
+  if (params.get('an_embed') !== '1' || params.get('controls') === '1' || window.parent === window) return;
   // Only for our player page: an extension page. Another site adding an_embed=1 to an embed gets
   // nothing (where the browser tells us the parent's origin; commands are checked in any case).
   const EXTENSION = /^(chrome-extension|moz-extension|safari-web-extension):\/\//;
@@ -82,6 +83,7 @@ html.an-embed.an-cc-off .ytp-caption-window-container {
   // it only through our controls, which update it here.
   let ccPref = params.get('an_cc') || 'off';
   let ccLast = 0;
+  let ccTimer = null;
   const markCaptionsOff = () => root.classList.toggle('an-cc-off', ccPref === 'off');
   markCaptionsOff();
 
@@ -140,9 +142,48 @@ html.an-embed.an-cc-off .ytp-caption-window-container {
     if (setQuality(p, want)) doneFor = id;
   }
 
+  // When the watch page has no chapter metadata, use the creator's timestamp list.
+  // Only accept a time at an edge of a line, allowing decorations such as "⌨️ (0:00)".
+  function manualChapters(description, duration) {
+    const chapters = [];
+    const hasText = /[\p{L}\p{N}]/u;
+    for (const raw of description.split(/\r?\n/)) {
+      const line = raw.replace(/(?:https?:\/\/|www\.)\S+/gi, '').trim();
+      const stamp = /(?<![\d:])(?:(\d{1,3}):([0-5]\d)|(\d{1,3})):([0-5]\d)(?!\d|:\d)/.exec(line);
+      if (!stamp) continue;
+      const before = line.slice(0, stamp.index).trim();
+      const after = line.slice(stamp.index + stamp[0].length).trim();
+      let title;
+      if (!hasText.test(before)) title = after.replace(/^[)\]}\s:|–—-]+/, '');
+      else if (!hasText.test(after)) title = before.replace(/[(\[{\s:|–—-]+$/, '');
+      if (!title || !hasText.test(title)) continue;
+      const t = Number(stamp[1] || 0) * 3600 + Number(stamp[2] || stamp[3]) * 60 + Number(stamp[4]);
+      if (!chapters.length && t !== 0) continue;
+      if (t >= duration || (chapters.length && t <= chapters.at(-1).t)) return [];
+      chapters.push({ t, title });
+    }
+    return chapters.length >= 3 ? chapters : [];
+  }
+
+  const sentChapters = new Set();
+  let checkedChapters;
+  function reportChapters({ id, n, d, live }, details) {
+    if (!id || live || sentChapters.has(id) || !details || (details.videoId && details.videoId !== id)) return;
+    const text = details.shortDescription;
+    const duration = Number(details.lengthSeconds) || d;
+    if (typeof text !== 'string' || !text || !(duration > 0)) return;
+    // The embed sometimes fills in the description after its first state. Don't repeatedly
+    // scan a description with no chapter list, and never send the description to the parent.
+    if (checkedChapters?.id === id && checkedChapters.text === text) return;
+    checkedChapters = { id, text };
+    const chapters = manualChapters(text, duration);
+    if (!chapters.length) return;
+    sentChapters.add(id);
+    window.parent.postMessage({ an: 1, type: 'chapters', n, id, chapters }, parentOrigin);
+  }
+
   // Captions: the list comes from the player response; the captions module shows the chosen track.
-  function captionTracks(p) {
-    const pr = call(p, 'getPlayerResponse');
+  function captionTracks(pr) {
     const list = pr && pr.captions && pr.captions.playerCaptionsTracklistRenderer
       && pr.captions.playerCaptionsTracklistRenderer.captionTracks;
     return (list || []).map((t) => ({
@@ -160,6 +201,9 @@ html.an-embed.an-cc-off .ytp-caption-window-container {
   }
 
   function setCaption(p, track) {
+    // A previous track may still be waiting for YouTube to load its caption module.
+    clearTimeout(ccTimer);
+    ccTimer = null;
     if (!track) {
       call(p, 'unloadModule', 'captions');
       return;
@@ -167,12 +211,13 @@ html.an-embed.an-cc-off .ytp-caption-window-container {
     call(p, 'loadModule', 'captions');
     let tries = 0;
     const attempt = () => {
+      ccTimer = null;
       let list = [];
       try { list = call(p, 'getOption', 'captions', 'tracklist') || []; } catch { /* module loading */ }
       const match = list.find((t) => t.languageCode === track.lang && (t.kind || '') === track.kind)
         || list.find((t) => t.languageCode === track.lang);
       if (match) call(p, 'setOption', 'captions', 'track', match);
-      else if (++tries < 20) setTimeout(attempt, 150);
+      else if (++tries < 20) ccTimer = setTimeout(attempt, 150);
       else call(p, 'setOption', 'captions', 'track', { languageCode: track.lang, kind: track.kind || undefined });
     };
     attempt();
@@ -189,7 +234,7 @@ html.an-embed.an-cc-off .ytp-caption-window-container {
       return;
     }
     const [lang, kind = ''] = ccPref.split('|');
-    const tracks = captionTracks(p);
+    const tracks = captionTracks(call(p, 'getPlayerResponse'));
     const base = (l) => l.split('-')[0].toLowerCase();
     const want = tracks.find((t) => t.lang === lang && t.kind === kind)
       || tracks.find((t) => t.lang === lang)
@@ -202,7 +247,7 @@ html.an-embed.an-cc-off .ytp-caption-window-container {
       return;
     }
     if (cur && cur.lang === want.lang && cur.kind === want.kind) return;
-    if (Date.now() - ccLast < 1500) return; // setCaption is still trying
+    if (ccTimer !== null || Date.now() - ccLast < 1500) return;
     ccLast = Date.now();
     setCaption(p, want);
   }
@@ -216,7 +261,7 @@ html.an-embed.an-cc-off .ytp-caption-window-container {
     return data.errorCode ? `error: ${data.errorCode}` : '';
   }
 
-  function state(p) {
+  function state(p, response) {
     const data = call(p, 'getVideoData') || {};
     const levels = (call(p, 'getAvailableQualityLevels') || []).filter((l) => ORDER.includes(l));
     const qData = call(p, 'getAvailableQualityData') || [];
@@ -241,7 +286,7 @@ html.an-embed.an-cc-off .ytp-caption-window-container {
       qLabel: now && ORDER.includes(now) ? label(now) : '',
       qMode,
       levels: levels.map((q) => ({ q, label: label(q) })),
-      tracks: captionTracks(p),
+      tracks: captionTracks(response),
       cc: currentCaption(p),
       error: errorText(data),
     };
@@ -254,7 +299,10 @@ html.an-embed.an-cc-off .ytp-caption-window-container {
     applyVolume(p);
     applyForced(p);
     applyCaptionPref(p);
-    window.parent.postMessage(state(p), parentOrigin);
+    const response = call(p, 'getPlayerResponse');
+    const current = state(p, response);
+    window.parent.postMessage(current, parentOrigin);
+    reportChapters(current, response?.videoDetails);
   }
 
   const COMMANDS = {
@@ -267,7 +315,11 @@ html.an-embed.an-cc-off .ytp-caption-window-container {
       call(p, 'setVolume', Math.max(0, Math.min(100, Math.round(v))));
       if (v > 0) call(p, 'unMute');
     },
-    mute: (p, on) => { volPref = null; call(p, on ? 'mute' : 'unMute'); },
+    mute: (p, on, restoreVolume) => {
+      volPref = null;
+      call(p, on ? 'mute' : 'unMute');
+      if (on && Number.isFinite(restoreVolume)) call(p, 'setVolume', Math.max(0, Math.min(100, restoreVolume)));
+    },
     rate: (p, r) => { if (Number.isFinite(r)) call(p, 'setPlaybackRate', r); },
     quality: (p, q) => {
       if (q !== 'auto' && !ORDER.includes(q)) return;

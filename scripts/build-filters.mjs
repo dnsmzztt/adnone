@@ -8,7 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { LISTS, SHARD_COUNT, shardOf, YT_EXCLUDED_DOMAINS } from './filters-config.mjs';
+import { LISTS, SHARD_COUNT, shardOf, YT_EXCLUDED_DOMAINS, prepareUboRule } from './filters-config.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SRC = path.join(ROOT, 'filters-src');
@@ -35,6 +35,7 @@ const UBOL_FILES = ['rulesets/main/ublock-filters.json', 'rulesets/regex/ublock-
 // compiled size, which cannot be told from the text): ask Chrome itself, through a throwaway
 // extension in the test browser, and keep only the rules it accepts.
 async function regexSupported(rules) {
+  if (!rules.length) return [];
   const { default: puppeteer } = await import('puppeteer');
   const { findChrome } = await import('./find-chrome.mjs');
   const ext = fs.mkdtempSync(path.join(os.tmpdir(), 'adnone-regex-'));
@@ -64,7 +65,7 @@ async function loadUboRules() {
     const zip = path.join(dir, 'ubol.zip');
     curl('-o', zip, asset.browser_download_url);
     if (process.platform === 'win32') {
-      const tar = path.join(process.env.SystemRoot || 'C:\Windows', 'System32', 'tar.exe');
+      const tar = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe');
       execFileSync(tar, ['-x', '-f', zip, '-C', dir, ...UBOL_FILES]);
     } else execFileSync('unzip', ['-o', '-q', zip, ...UBOL_FILES, '-d', dir]);
     fs.rmSync(zip, { force: true });
@@ -80,12 +81,8 @@ async function loadUboRules() {
       if (refused.has(r)) continue;
       // Redirects need uBlock's own stand-in files and header changes are not ours to make: left out.
       if (!['block', 'allow', 'allowAllRequests'].includes(r.action.type)) continue;
-      const condition = { ...r.condition };
-      // As for our own block rules: never touch YouTube's own requests (see below).
-      if (r.action.type === 'block' && !condition.initiatorDomains) {
-        condition.excludedInitiatorDomains = [...new Set([...(condition.excludedInitiatorDomains || []), ...YT_EXCLUDED_DOMAINS])];
-      }
-      rules.push({ id: rules.length + 1, priority: r.priority || 1, action: { type: r.action.type }, condition });
+      if (!prepareUboRule(r)) continue;
+      rules.push({ id: rules.length + 1, priority: r.priority || 1, action: { type: r.action.type }, condition: r.condition });
     }
   }
   return { rules, refused: refused.size, version: fs.readFileSync(path.join(dir, 'version.txt'), 'utf8').trim() };
@@ -137,7 +134,9 @@ function parseNetwork(line, sink) {
       case 'important': important = true; break;
       case 'all': ALL_TYPES.forEach((t) => types.add(t)); break;
       case 'document': case 'doc':
-        if (exception) documentAllow = true; else types.add('main_frame');
+        if (neg) notTypes.add('main_frame');
+        else if (exception) documentAllow = true;
+        else types.add('main_frame');
         break;
       case 'elemhide': case 'ehide': if (!exception) { stats.skipped++; return; } cosmeticOnly = 'elemhide'; break;
       case 'generichide': case 'ghide': if (!exception) { stats.skipped++; return; } cosmeticOnly = 'generichide'; break;
@@ -170,8 +169,10 @@ function parseNetwork(line, sink) {
   if (!pattern && !cond.initiatorDomains) { stats.skipped++; return; }
   if (pattern && pattern.replace(/[|*^]/g, '').length < 3 && !cond.initiatorDomains) { stats.skipped++; return; }
 
-  if (types.size) cond.resourceTypes = [...types];
-  else if (notTypes.size) cond.excludedResourceTypes = [...new Set([...notTypes, 'main_frame'])];
+  if (types.size) {
+    cond.resourceTypes = [...types].filter((type) => !notTypes.has(type));
+    if (!cond.resourceTypes.length) { stats.skipped++; return; }
+  } else if (notTypes.size) cond.excludedResourceTypes = [...new Set([...notTypes, 'main_frame'])];
 
   let action;
   let priority;
@@ -326,6 +327,8 @@ for (const list of LISTS) {
   }
 }
 
+// Finish downloading and checking all inputs before replacing any bundled ruleset.
+const ubo = await loadUboRules();
 fs.mkdirSync(path.join(OUT, 'rules'), { recursive: true });
 const ruleCounts = {};
 for (const [name, { rules }] of Object.entries(rulesets)) {
@@ -350,7 +353,6 @@ for (const { rules } of Object.values(rulesets)) {
     if (m) popups.domains.delete(m[1]);
   }
 }
-const ubo = await loadUboRules();
 ruleCounts.ubo = ubo.rules.length;
 fs.writeFileSync(path.join(OUT, 'rules', 'ubo.json'), JSON.stringify(ubo.rules));
 fs.writeFileSync(path.join(OUT, 'popunders.json'), JSON.stringify({ d: [...popups.domains].sort(), p: popups.block, e: popups.allow }));

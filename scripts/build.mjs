@@ -3,6 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { prepareUboRule } from './filters-config.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SRC = path.join(ROOT, 'extension');
@@ -17,7 +18,8 @@ function manifestFor(target) {
     manifest_version: 3,
     name: 'AdNone',
     version: pkg.version,
-    description: 'Ad-free YouTube videos, and every site cleared of ads and trackers.',
+    description: target === 'safari' ? 'Block ads and trackers and optionally hide YouTube Shorts.'
+      : 'Ad-free YouTube videos, and every site cleared of ads and trackers.',
     icons,
     action: { default_popup: 'popup/popup.html', default_icon: icons, default_title: 'AdNone' },
     // webNavigation: tells which tabs a page opened by itself, so ad pop-ups can be closed.
@@ -49,14 +51,15 @@ function manifestFor(target) {
     ],
   };
   if (target !== 'safari') {
-    // Inside YouTube's embed: the bridge our controls drive it with (Safari: the YouTube player is
-    // not ready there yet; without the bridge our page falls back to the embed's own controls).
+    // Inside YouTube's embed: the bridge our controls drive it with. Safari keeps the native player.
     m.content_scripts.push({
       matches: ['*://www.youtube.com/embed/*'], js: ['youtube/bridge.js'], run_at: 'document_start', all_frames: true, world: 'MAIN',
     });
   }
   if (target === 'chrome') {
-    m.background = { service_worker: 'background.js' };
+    // On restart Chrome can read the new unpacked manifest but reuse the old
+    // worker's script cache. A new URL registers the actual code for this release.
+    m.background = { service_worker: `background-${pkg.version}.js` };
     m.minimum_chrome_version = '128'; // rules/ubo.json matches on response headers (Chrome 128)
   } else if (target === 'firefox') {
     m.background = { scripts: ['common.js', 'background.js'] };
@@ -71,21 +74,27 @@ function manifestFor(target) {
 }
 
 const SAFARI_DOMAIN_CAP = { 'ads.json': 20000, 'privacy.json': 10000 };
-const targets = process.argv.slice(2).length ? process.argv.slice(2) : ['chrome', 'firefox', 'safari'];
+const supported = ['chrome', 'firefox', 'safari'];
+const targets = process.argv.length > 2 ? process.argv.slice(2) : supported;
+// Validate the full list before using any command-line argument as a directory to remove.
+for (const target of targets) {
+  if (!supported.includes(target)) throw new Error(`Unknown target "${target}". Expected ${supported.join(', ')}.`);
+}
 for (const target of targets) {
   const out = path.join(ROOT, 'dist', target);
   fs.rmSync(out, { recursive: true, force: true });
   fs.cpSync(SRC, out, { recursive: true, filter: (p) => !p.endsWith('.DS_Store') && !p.replaceAll('\\', '/').endsWith('rules/meta.json') });
-  fs.writeFileSync(path.join(out, 'manifest.json'), JSON.stringify(manifestFor(target), null, 2));
+  const manifest = manifestFor(target);
+  if (target === 'chrome') fs.renameSync(path.join(out, 'background.js'), path.join(out, manifest.background.service_worker));
+  fs.writeFileSync(path.join(out, 'manifest.json'), JSON.stringify(manifest, null, 2));
   const uboFile = path.join(out, 'rules', 'ubo.json');
-  // Safari has no regular expression or response header rules; Firefox has no response header or
-  // top-level-site conditions, and a rule without its condition would block far too much.
-  if (target === 'safari') fs.rmSync(uboFile, { force: true });
-  if (target === 'firefox') {
-    const kept = JSON.parse(fs.readFileSync(uboFile, 'utf8')).filter(({ condition: c }) => !c.responseHeaders && !c.topDomains && !c.excludedTopDomains);
+  if (target === 'safari') {
+    fs.rmSync(uboFile, { force: true });
+    makeSafariSafe(path.join(out, 'rules'));
+  } else {
+    const kept = JSON.parse(fs.readFileSync(uboFile, 'utf8')).filter((rule) => prepareUboRule(rule, target));
     fs.writeFileSync(uboFile, JSON.stringify(kept));
   }
-  if (target === 'safari') makeSafariSafe(path.join(out, 'rules'));
   console.log(`built dist/${target}`);
 }
 
@@ -108,8 +117,11 @@ function makeSafariSafe(dir) {
     });
     // Cap the number of blocked domains per ruleset (Safari expands each domain into its own rule).
     const cap = Number(process.env[`SAFARI_MAX_${file.replace('.json', '').toUpperCase()}`] || SAFARI_DOMAIN_CAP[file] || Infinity);
+    // Reserve room for exceptions first. Otherwise a single large block list uses up the
+    // entire budget before site-specific exceptions (e.g. scripts needed by a site) are seen.
     let used = 0;
-    for (const r of kept) {
+    const byAction = [...kept].sort((a, b) => Number(a.action.type === 'block') - Number(b.action.type === 'block'));
+    for (const r of byAction) {
       const d = r.condition.requestDomains;
       if (!d) continue;
       r.condition.requestDomains = d.slice(0, Math.max(0, cap - used));

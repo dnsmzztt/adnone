@@ -3,9 +3,12 @@
 //    unpacked in Chrome, Edge, Brave, Arc (chrome://extensions → Developer mode → Load unpacked).
 //  - dist/AdNone-firefox-<version>.zip: the extension at the zip's root, as addons.mozilla.org wants it
 //    to sign it (for Firefox, which only installs signed add-ons).
+//  - dist/AdNone-macOS.zip: opt-in updater for the unpacked Chrome extension.
+//  - dist/SHA256SUMS: checksums for the three archives in this release.
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -29,8 +32,32 @@ COME SI USA
 - Quando la Ø perde la barra (diventa una O), AdNone è spento, ovunque o solo su quel sito.
 
 AGGIORNARE
+Su macOS puoi attivare gli aggiornamenti da GitHub con AdNone-macOS.zip.
+Segui il LEGGIMI incluso in quel pacchetto. Serve l’accesso al repository privato.
+Per aggiornare a mano, segui queste istruzioni.
 Quando ricevi una versione nuova, sostituisci il contenuto della cartella "AdNone" con quello nuovo,
 poi in chrome://extensions premi la freccia circolare sulla scheda di AdNone.
+`;
+
+const MAC_README = `AdNone per Chrome su macOS
+
+1. Verifica di avere accesso a https://github.com/dnsmzztt/adnone.
+2. Installa GitHub CLI da https://cli.github.com se manca. In Terminale esegui
+   gh auth login
+   e scegli GitHub.com. Se hai già effettuato l’accesso puoi saltare questo passo.
+3. Apri AdNone-macOS.command. Puoi anche digitare "/bin/zsh -f " in Terminale,
+   trascinare il file nella finestra e premere Invio. Leggi la richiesta e conferma con s.
+4. In chrome://extensions disattiva la vecchia copia di AdNone e attiva Modalità sviluppatore.
+   Clicca Carica estensione non pacchettizzata, premi ⌘⇧G e incolla
+   ~/Library/Application Support/AdNone/Chrome
+   La prima volta potrebbe essere necessario reimpostare le preferenze della vecchia copia.
+
+Il controllo viene eseguito all’accesso al Mac e ogni sei ore. Chrome carica la nuova versione
+alla successiva riapertura completa. Se vuoi anticipare il passaggio, clicca ↻ sulla scheda
+di AdNone in chrome://extensions e ricarica le pagine aperte.
+
+Per disattivare i controlli mantenendo l’estensione, esegui in Terminale
+/bin/zsh -f "$HOME/Library/Application Support/AdNone/AdNone-macOS.command" --uninstall
 `;
 
 function zip(cwd, out, entries) {
@@ -53,7 +80,10 @@ for (const target of ['chrome', 'firefox']) {
 // Chrome: a folder named AdNone, with the instructions next to the manifest.
 const stage = path.join(DIST, 'package');
 fs.rmSync(stage, { recursive: true, force: true });
-fs.cpSync(path.join(DIST, 'chrome'), path.join(stage, 'AdNone'), { recursive: true });
+// Loading an unpacked build creates a browser-specific cache of indexed rules next to the manifest.
+fs.cpSync(path.join(DIST, 'chrome'), path.join(stage, 'AdNone'), {
+  recursive: true, filter: (file) => path.basename(file) !== '_metadata',
+});
 fs.writeFileSync(path.join(stage, 'AdNone', 'LEGGIMI.txt'), README);
 const chromeZip = path.join(DIST, `AdNone-chrome-${version}.zip`);
 zip(stage, chromeZip, ['AdNone']);
@@ -63,6 +93,20 @@ fs.rmSync(stage, { recursive: true, force: true });
 const firefoxZip = path.join(DIST, `AdNone-firefox-${version}.zip`);
 zip(path.join(DIST, 'firefox'), firefoxZip, ['.']);
 
-for (const f of [chromeZip, firefoxZip]) {
+// A constant asset name keeps the "latest" link in the installation instructions stable.
+const installer = 'AdNone-macOS.command';
+const macZip = path.join(DIST, 'AdNone-macOS.zip');
+fs.mkdirSync(stage);
+fs.copyFileSync(path.join(ROOT, 'scripts', installer), path.join(stage, installer));
+fs.chmodSync(path.join(stage, installer), 0o755);
+fs.writeFileSync(path.join(stage, 'LEGGIMI.txt'), MAC_README);
+zip(stage, macZip, [installer, 'LEGGIMI.txt']);
+fs.rmSync(stage, { recursive: true, force: true });
+
+const checksums = [chromeZip, firefoxZip, macZip].map((f) => {
   console.log(`${path.relative(ROOT, f)}  ${(fs.statSync(f).size / 1024 / 1024).toFixed(1)} MB`);
-}
+  const digest = createHash('sha256').update(fs.readFileSync(f)).digest('hex');
+  return `${digest}  ${path.basename(f)}\n`;
+});
+fs.writeFileSync(path.join(DIST, 'SHA256SUMS'), checksums.join(''));
+console.log('dist/SHA256SUMS');

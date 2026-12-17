@@ -1,10 +1,14 @@
 {
   "name": "adnone",
-  "version": "0.2.6",
+  "version": "0.2.9",
   "description": "AdNone: adblocker cross-browser con player YouTube senza pubblicità",
   "scripts": {
-    "test": "npm run build && node tests/e2e-chrome.mjs",
+    "test": "npm run test:unit && npm run build && node tests/e2e-chrome.mjs",
+    "test:unit": "node --test tests/*.test.mjs",
+    "test:usage": "node scripts/build.mjs chrome && node tests/e2e-usage.mjs",
+    "test:update": "node scripts/build.mjs chrome && node tests/e2e-update.mjs && node tests/e2e-update.mjs --while-open",
     "test:firefox": "npm run build && node tests/e2e-firefox.mjs",
+    "test:webkit": "node scripts/build.mjs safari && node tests/e2e-webkit.mjs",
     "filters": "node scripts/build-filters.mjs --download",
     "build": "node scripts/build.mjs",
     "icons": "node scripts/render-icons.mjs",

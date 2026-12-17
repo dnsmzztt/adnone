@@ -23,6 +23,7 @@
     <symbol id="i-default" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4.4" y="5.4" width="15.2" height="13.2" rx="2.4"/></g><rect x="7.6" y="8.6" width="8.8" height="6.8" rx="1"/></symbol>
     <symbol id="i-fs" viewBox="0 0 24 24"><path d="M4 9.2V6.2A2.2 2.2 0 0 1 6.2 4h3M14.8 4h3A2.2 2.2 0 0 1 20 6.2v3M20 14.8v3a2.2 2.2 0 0 1-2.2 2.2h-3M9.2 20h-3A2.2 2.2 0 0 1 4 17.8v-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
     <symbol id="i-fs-exit" viewBox="0 0 24 24"><path d="M9.2 4v3A2.2 2.2 0 0 1 7 9.2H4M20 9.2h-3A2.2 2.2 0 0 1 14.8 7V4M14.8 20v-3a2.2 2.2 0 0 1 2.2-2.2h3M4 14.8h3A2.2 2.2 0 0 1 9.2 17v3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-chapters" viewBox="0 0 24 24"><path d="M4 6h2m4 0h10M4 12h2m4 0h10M4 18h2m4 0h10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
     <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M9.5 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-back" viewBox="0 0 24 24"><path d="M14.5 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-speed" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5.2 17.8a8.2 8.2 0 1 1 13.6 0"/><path d="M12 14l3.6-4.4"/></g><circle cx="12" cy="14" r="1.7"/></symbol>
@@ -37,6 +38,7 @@
       <div class="top"><div class="title"></div></div>
       <div class="bezel"><div class="bezel-icon glass"><svg><use href="#i-play"/></svg></div><div class="bezel-text glass"></div></div>
       <div class="spinner" aria-hidden="true"></div>
+      <button class="resume-native glass" type="button" hidden></button>
       <div class="menu glass" role="menu" hidden></div>
       <div class="tooltip glass" role="tooltip" aria-hidden="true"><span class="tt-label"></span><span class="tt-keys"></span></div>
       <div class="gradient"></div>
@@ -46,9 +48,10 @@
             <div class="loaded"></div>
             <div class="hover"></div>
             <div class="played"></div>
+            <div class="chapter-ticks" aria-hidden="true"></div>
           </div>
           <div class="scrubber"></div>
-          <div class="tip glass"></div>
+          <div class="tip glass"><span class="tip-chapter"></span><span class="tip-time"></span></div>
         </div>
         <div class="controls">
           <div class="left">
@@ -60,6 +63,9 @@
               <div class="vol-slider"><div class="vol-track"><div class="vol-fill"></div><div class="vol-knob"></div></div></div>
             </div>
             <div class="time"><span class="cur">0:00</span><span class="sep"> / </span><span class="dur">0:00</span></div>
+            <button class="btn chapters" aria-haspopup="menu" aria-expanded="false" aria-label="Chapters" hidden>
+              <svg><use href="#i-chapters"/></svg><span class="chapter-title" dir="auto"></span>
+            </button>
             <div class="live" hidden><span class="dot"></span>LIVE</div>
           </div>
           <div class="right">

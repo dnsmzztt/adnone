@@ -4,6 +4,7 @@
 // Usage: FIREFOX_PATH=<firefox binary> node tests/e2e-firefox.mjs [--headful] [--only=yt|ads]
 //        (without FIREFOX_PATH it uses the Firefox installed by `npx @puppeteer/browsers install firefox@stable`)
 import puppeteer from 'puppeteer';
+import { openYouTube } from './open-youtube.mjs';
 import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
@@ -36,7 +37,7 @@ const TEST_PAGE = `<!doctype html><html><head><title>ads test</title></head><bod
 <script src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js"></script>
 <script src="https://www.googletagmanager.com/gtag/js?id=G-TEST"></script>
 </body></html>`;
-const server = http.createServer((_q, r) => { r.setHeader('content-type', 'text/html'); r.end(TEST_PAGE); }).listen(8767);
+const server = http.createServer((_q, r) => { r.setHeader('content-type', 'text/html'); r.end(TEST_PAGE); }).listen(8767, '127.0.0.1');
 
 const browser = await puppeteer.launch({
   browser: 'firefox',
@@ -66,19 +67,6 @@ if (!only || only === 'ads') {
 }
 
 // 2. YouTube
-async function openYouTube(page, url) {
-  await page.goto(url, { waitUntil: 'domcontentloaded' });
-  for (let i = 0; i < 12; i++) {
-    await sleep(1000);
-    const clicked = await page.evaluate(() => {
-      const b = [...document.querySelectorAll('button')].find((x) => /^(Reject all|Rifiuta tutto)$/i.test(x.innerText.trim()));
-      if (b) { b.click(); return true; }
-      return false;
-    });
-    if (clicked) break;
-  }
-}
-
 if (!only || only === 'yt') {
   const page = await browser.newPage();
   const errors = [];
@@ -114,12 +102,29 @@ if (!only || only === 'yt') {
   check(st && st.cc === null, 'YouTube: captions start off (YouTube would turn them on by itself)', JSON.stringify(st && st.cc));
 
   // Controls show on hover (the bridge lifts the captions above them).
+  await page.bringToFront();
+  await page.waitForFunction(() => {
+    const frame = document.querySelector('#adnone-player iframe');
+    if (!frame) return false;
+    const b = frame.getBoundingClientRect();
+    return b.width && b.height && document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2) === frame;
+  }, { timeout: 8000 }).catch(async (err) => {
+    await page.screenshot({ path: path.join(ROOT, 'tests', 'out-firefox-hover.png') });
+    const cover = await page.evaluate(() => {
+      const b = document.querySelector('#adnone-player')?.getBoundingClientRect();
+      const el = b && document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2);
+      return el ? [el.tagName, el.id, el.className, el.innerText?.slice(0, 200)] : 'no player';
+    });
+    console.error('Cannot reach the player with the mouse', cover);
+    throw err;
+  });
   const box = await (await page.$('#adnone-player')).boundingBox();
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.move(box.x + box.width / 2 + 15, box.y + box.height / 2 + 10);
   await sleep(700);
   const shown = await embed().evaluate(() => document.documentElement.classList.contains('an-ctl'));
   check(shown, 'YouTube: controls appear on hover');
+  if (!shown) await page.screenshot({ path: path.join(ROOT, 'tests', 'out-firefox-hover.png') });
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 3); // click on the video: pause
   await sleep(1200);
   const afterClick = await state();

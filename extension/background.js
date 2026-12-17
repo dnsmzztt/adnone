@@ -1,48 +1,52 @@
 // Chrome loads this as a service worker; Safari and Firefox load common.js first via manifest.
 if (typeof importScripts === 'function' && !globalThis.AdNone) importScripts('common.js');
 
-const { api, getSettings, hostMatches, EMBED_REFERRER, EMBED_MARK } = globalThis.AdNone;
+const { api, getSettings, hostMatches, normalizeHost, EMBED_REFERRER, EMBED_MARK } = globalThis.AdNone;
 const DNR = api.declarativeNetRequest;
-const ALLOWLIST_BASE_ID = 1000;
+const ALLOWLIST_ID = 1000;
 const RULESETS = ((api.runtime.getManifest().declarative_net_request || {}).rule_resources || []).map((r) => r.id);
 
+let appliedSettings = '';
 async function applySettings() {
   const s = await getSettings();
-  const enable = [];
-  const disable = [];
-  // 'ubo' (uBlock Origin's filters) goes with 'ads'; the Safari build has no such ruleset.
-  const ads = RULESETS.filter((id) => id === 'ads' || id === 'ubo');
-  if (s.enabled) {
-    enable.push(...ads);
-    (s.privacy ? enable : disable).push('privacy');
-  } else {
-    disable.push(...ads, 'privacy');
-  }
-  await DNR.updateEnabledRulesets({ enableRulesetIds: enable, disableRulesetIds: disable });
+  const key = JSON.stringify([s.enabled, s.privacy, s.allowlist, s.ytPlayer]);
+  if (key === appliedSettings) return true;
+  appliedSettings = ''; // a failed update may have applied only part of the change
+  const enable = RULESETS.filter((id) => s.enabled && (id !== 'privacy' || s.privacy));
+  const disable = RULESETS.filter((id) => !enable.includes(id));
 
-  const rules = [{
+  const rules = [];
+  if (s.enabled && s.ytPlayer && !hostMatches('www.youtube.com', s.allowlist)) rules.push({
     id: 1,
     priority: 100,
     action: {
       type: 'modifyHeaders',
       requestHeaders: [{ header: 'referer', operation: 'set', value: EMBED_REFERRER }],
     },
-    condition: { urlFilter: `||youtube.com/embed/*${EMBED_MARK}=1`, resourceTypes: ['sub_frame'] },
-  }];
-  s.allowlist.forEach((domain, i) => rules.push({
-    id: ALLOWLIST_BASE_ID + i,
+    condition: { urlFilter: `|https://www.youtube.com/embed/*?${EMBED_MARK}=1&`, resourceTypes: ['sub_frame'] },
+  });
+  if (s.enabled && s.allowlist.length) rules.push({
+    id: ALLOWLIST_ID,
     priority: 1000,
     action: { type: 'allowAllRequests' },
-    condition: { requestDomains: [domain], resourceTypes: ['main_frame', 'sub_frame'] },
-  }));
+    condition: { requestDomains: s.allowlist, resourceTypes: ['main_frame', 'sub_frame'] },
+  });
   const existing = await DNR.getDynamicRules();
-  await DNR.updateDynamicRules({ removeRuleIds: existing.map((r) => r.id), addRules: rules });
+  if (existing.length || rules.length) {
+    await DNR.updateDynamicRules({ removeRuleIds: existing.map((r) => r.id), addRules: rules });
+  }
+  await DNR.updateEnabledRulesets({ enableRulesetIds: enable, disableRulesetIds: disable });
+  appliedSettings = key;
+  return true;
 }
 
 // One update at a time: two overlapping runs would both read the old dynamic rules and collide.
 let applying = Promise.resolve();
 function applySettingsQueued() {
-  applying = applying.then(applySettings).catch(() => {});
+  applying = applying.then(applySettings).catch((err) => {
+    console.error('AdNone could not apply the network rules', err);
+    return false;
+  });
   return applying;
 }
 
@@ -50,7 +54,8 @@ api.runtime.onInstalled.addListener(applySettingsQueued);
 if (api.runtime.onStartup) api.runtime.onStartup.addListener(applySettingsQueued);
 api.storage.onChanged.addListener((changes, area) => {
   if (area !== 'local') return;
-  if ('enabled' in changes || 'privacy' in changes || 'allowlist' in changes) applySettingsQueued();
+  if ('enabled' in changes || 'privacy' in changes || 'allowlist' in changes || 'ytPlayer' in changes) applySettingsQueued();
+  if ('enabled' in changes || 'allowlist' in changes) popupTabs.clear();
   if ('iconColor' in changes) iconColor = changes.iconColor.newValue || 'auto';
   if ('enabled' in changes || 'toolbarDark' in changes || 'iconColor' in changes) updateIcons();
 });
@@ -102,18 +107,32 @@ async function updateIcons() {
   for (const [tabId, off] of tabs) setIcon({ tabId, path: mark(off || !s.enabled) });
 }
 
-api.runtime.onMessage.addListener((msg, sender) => {
-  if (sender.id !== api.runtime.id || !msg || msg.an !== 'state') return;
+api.runtime.onMessage.addListener((msg, sender, reply) => {
+  if (sender.id !== api.runtime.id || !msg) return;
+  // Storage notifications can arrive after the popup has requested a reload.
+  if (msg.an === 'apply') {
+    applySettingsQueued().then(reply);
+    return true;
+  }
+  if (msg.an === 'frameOff' && sender.tab) {
+    // Let cross-origin frames inherit the site's exception without exposing the top URL.
+    Promise.all([topURL(sender.tab.id), getSettings()])
+      .then(([url, s]) => reply(hostMatches(hostOf(url), s.allowlist)), () => reply(false));
+    return true;
+  }
+  if (msg.an !== 'state') return;
+  if (msg.interacted && sender.tab && sender.frameId === 0) popupTabs.delete(sender.tab.id);
   if (typeof msg.dark === 'boolean' && !pageTheme) {
     toolbarDark = msg.dark;
     api.storage.local.set({ toolbarDark: msg.dark }); // updateIcons() runs from storage.onChanged
   }
-  if (msg.siteOff === true && sender.tab && sender.tab.id !== undefined) {
+  if (typeof msg.siteOff === 'boolean' && sender.tab && sender.tab.id !== undefined) {
     const tabId = sender.tab.id;
-    Promise.all([tabsWithIcon(), themeReady]).then(([tabs]) => {
-      tabs.set(tabId, true);
+    Promise.all([tabsWithIcon(), themeReady, getSettings()]).then(([tabs, , s]) => {
+      if (!msg.siteOff && !tabs.has(tabId)) return;
+      tabs.set(tabId, msg.siteOff);
       saveTabs();
-      setIcon({ tabId, path: mark(true) });
+      setIcon({ tabId, path: mark(msg.siteOff || !s.enabled) });
     });
   }
 });
@@ -150,7 +169,11 @@ function loadPopupFilters() {
     .catch(() => ({ hosts: new Set(), block: [], allow: [] }));
   return popupFilters;
 }
-const hostOf = (url) => { try { return new URL(url).hostname.toLowerCase(); } catch { return ''; } };
+const hostOf = (url) => { try { return normalizeHost(new URL(url).hostname); } catch { return ''; } };
+async function topURL(tabId) {
+  try { return (await api.webNavigation.getFrame({ tabId, frameId: 0 }))?.url || ''; }
+  catch { return ''; } // tab gone, or webNavigation unavailable
+}
 // The host and each parent domain: a.b.example.com, b.example.com, example.com.
 function domainsOf(host) {
   const out = [];
@@ -159,6 +182,7 @@ function domainsOf(host) {
 }
 // The site a host belongs to (example.com for a.example.com, example.co.uk for a.example.co.uk).
 function siteOf(host) {
+  if (/^[\d.]+$/.test(host)) return host;
   const p = host.split('.');
   const n = p.length > 2 && p[p.length - 1].length === 2 && /^(co|com|net|org|gov|edu|ac|or|ne|go)$/.test(p[p.length - 2]) ? 3 : 2;
   return p.slice(-n).join('.');
@@ -195,14 +219,15 @@ function watchPopup(tabId, sourceTabId) {
   const ready = (async () => {
     const s = await getSettings();
     if (!s.enabled) return null;
-    let openerUrl = '';
-    try { openerUrl = ((await api.webNavigation.getFrame({ tabId: sourceTabId, frameId: 0 })) || {}).url || ''; } catch { /* opener gone */ }
+    const openerUrl = await topURL(sourceTabId);
     if (openerUrl && !/^https?:/i.test(openerUrl)) return null; // opened from a browser or extension page
     const opener = hostOf(openerUrl);
-    if (opener && s.allowlist.length && hostMatches(opener.replace(/^www\./, ''), s.allowlist)) return null;
+    if (opener && hostMatches(opener, s.allowlist)) return null;
     return opener;
   })().catch(() => null);
-  popupTabs.set(tabId, { until: Date.now() + POPUP_WATCH_MS, ready, blank: undefined, sites: new Set() });
+  const entry = { until: Date.now() + POPUP_WATCH_MS, ready, blank: undefined, sites: new Set() };
+  popupTabs.set(tabId, entry);
+  setTimeout(() => { if (popupTabs.get(tabId) === entry) popupTabs.delete(tabId); }, POPUP_WATCH_MS);
 }
 async function checkPopup(tabId, url) {
   const p = popupTabs.get(tabId);
@@ -212,8 +237,8 @@ async function checkPopup(tabId, url) {
   if (p.blank === undefined) p.blank = !web; // how it was opened: empty, or straight to an address
   if (web) p.sites.add(siteOf(hostOf(url)));
   const opener = await p.ready;
-  if (opener === null) { popupTabs.delete(tabId); return; }
   if (popupTabs.get(tabId) !== p) return;
+  if (opener === null) { popupTabs.delete(tabId); return; }
   // Ad networks use throwaway domains no list knows. What gives them away: the page opens an empty
   // tab, sends it to another site, and that one passes it on to a third by itself.
   const others = [...p.sites].filter((site) => site !== siteOf(opener));
@@ -231,8 +256,20 @@ if (api.webNavigation && api.webNavigation.onCreatedNavigationTarget) {
     watchPopup(d.tabId, d.sourceTabId);
     checkPopup(d.tabId, d.url);
   });
-  const onNav = (d) => { if (d.frameId === 0) checkPopup(d.tabId, d.url); };
-  api.webNavigation.onBeforeNavigate.addListener(onNav);
-  api.webNavigation.onCommitted.addListener(onNav);
+  api.webNavigation.onBeforeNavigate.addListener((d) => {
+    // After the first page, wait for the transition details before deciding to close it.
+    if (d.frameId === 0 && !popupTabs.get(d.tabId)?.committed) checkPopup(d.tabId, d.url);
+  });
+  api.webNavigation.onCommitted.addListener((d) => {
+    const p = popupTabs.get(d.tabId);
+    if (d.frameId !== 0 || !p) return;
+    if (['typed', 'auto_bookmark', 'form_submit', 'reload', 'generated'].includes(d.transitionType)
+      || d.transitionQualifiers?.some((q) => q === 'from_address_bar' || q === 'forward_back')) {
+      popupTabs.delete(d.tabId);
+      return;
+    }
+    if (/^https?:/i.test(d.url)) p.committed = true;
+    checkPopup(d.tabId, d.url);
+  });
   api.tabs.onRemoved.addListener((tabId) => popupTabs.delete(tabId));
 }
